@@ -55,6 +55,7 @@
                     </div>
                     <dl class="ficha-datos">
                         <dt>Unidad</dt><dd>#{rendimientoCtrl.unidad}</dd>
+                        <dt>Usuario</dt><dd class="mono">#{empty rendimientoCtrl.equipo.usuarioSesion ? 'Sin sesión abierta' : rendimientoCtrl.equipo.usuarioSesion}</dd>
                         <dt>IP</dt><dd class="mono">#{rendimientoCtrl.equipo.ipLocal}</dd>
                         <dt>MAC</dt><dd class="mono">#{rendimientoCtrl.equipo.direccionMac}</dd>
                         <dt>Sistema</dt><dd>#{rendimientoCtrl.equipo.nombreSo} #{rendimientoCtrl.equipo.versionSo}</dd>

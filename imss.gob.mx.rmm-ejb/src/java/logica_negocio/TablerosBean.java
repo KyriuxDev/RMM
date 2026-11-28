@@ -3,6 +3,7 @@ package logica_negocio;
 import acceso_datos.AlertaFacade;
 import acceso_datos.EquipoFacade;
 import acceso_datos.IncidenciaFacade;
+import acceso_datos.UnidadHomologadaFacade;
 import jakarta.ejb.EJB;
 import jakarta.ejb.LocalBean;
 import jakarta.ejb.Stateless;
@@ -13,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import modelo.Equipo;
+import modelo.UnidadHomologada;
 
 /**
  * Datos de Tableros → Vista general (PR-03, SD-04a).
@@ -34,6 +36,9 @@ public class TablerosBean {
 
     @EJB
     private IncidenciaFacade incidenciaFacade;
+
+    @EJB
+    private UnidadHomologadaFacade unidadFacade;
 
     /** Indicadores de la parte de arriba del tablero. */
     public Resumen resumen() {
@@ -67,6 +72,16 @@ public class TablerosBean {
                 fila.sinConexion += n;
             }
             fila.total += n;
+        }
+        // Coordenadas de cada unidad para el mapa (son pocas unidades: una búsqueda por cada una)
+        for (FilaUnidad fila : filas.values()) {
+            if (fila.idUnidadHomologada != null) {
+                UnidadHomologada u = unidadFacade.find(fila.idUnidadHomologada);
+                if (u != null) {
+                    fila.latitud = u.getLatitud();
+                    fila.longitud = u.getLongitud();
+                }
+            }
         }
         List<FilaUnidad> r = new ArrayList<>(filas.values());
         r.sort(Comparator.comparingLong(FilaUnidad::getTotal).reversed().thenComparing(FilaUnidad::getNombre));
@@ -142,6 +157,8 @@ public class TablerosBean {
         long enLinea;
         long sinConexion;
         long conAlerta;
+        Double latitud;
+        Double longitud;
 
         FilaUnidad(Short idUnidadHomologada, String nombre) {
             this.idUnidadHomologada = idUnidadHomologada;
@@ -154,6 +171,14 @@ public class TablerosBean {
 
         public String getNombre() {
             return nombre;
+        }
+
+        public Double getLatitud() {
+            return latitud;
+        }
+
+        public Double getLongitud() {
+            return longitud;
         }
 
         public long getTotal() {

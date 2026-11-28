@@ -143,6 +143,37 @@ public class TableroController implements Serializable {
                 .build().toString();
     }
 
+    /**
+     * Unidades con coordenadas para el mapa de la Vista general, en JSON
+     * (resources/js/tableros/mapa.js). Las que no tienen coordenadas no se dibujan.
+     */
+    public String getMapaUnidadesJson() {
+        jakarta.json.JsonArrayBuilder arr = Json.createArrayBuilder();
+        for (FilaUnidad u : unidades) {
+            if (u.getLatitud() == null || u.getLongitud() == null || u.getTotal() == 0) {
+                continue;
+            }
+            arr.add(Json.createObjectBuilder()
+                    .add("id", u.getIdUnidadHomologada().intValue())
+                    .add("nombre", u.getNombre() == null ? "Sin nombre" : u.getNombre())
+                    .add("lat", u.getLatitud())
+                    .add("lng", u.getLongitud())
+                    .add("total", u.getTotal())
+                    .add("enLinea", u.getEnLinea())
+                    .add("conAlerta", u.getConAlerta())
+                    .add("sinConexion", u.getSinConexion())
+                    .add("disponibilidad", u.getDisponibilidad()));
+        }
+        return arr.build().toString();
+    }
+
+    /** Unidades con equipos que todavía no tienen coordenadas (para avisar bajo el mapa). */
+    public long getUnidadesSinCoordenadas() {
+        return unidades.stream()
+                .filter(u -> u.getTotal() > 0 && (u.getLatitud() == null || u.getLongitud() == null))
+                .count();
+    }
+
     /** ¿Hay más unidades de las que caben en la gráfica de la Vista general? */
     public boolean isHayMasUnidades() {
         return unidades.stream().filter(u -> u.getTotal() > 0).count() > UNIDADES_VISTA_GENERAL;

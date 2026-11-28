@@ -58,6 +58,11 @@ public class UnidadHomologada implements Serializable {
     @JoinColumn(name = "num_zona", referencedColumnName = "num_zona")
     @ManyToOne
     private Zona numZona;
+    /** Coordenadas para el mapa de la Vista general (pueden venir vacías). */
+    @Column(name = "latitud")
+    private Double latitud;
+    @Column(name = "longitud")
+    private Double longitud;
 
     public UnidadHomologada() {
     }
@@ -77,6 +82,22 @@ public class UnidadHomologada implements Serializable {
 
     public void setIdUnidadHomologada(Short idUnidadHomologada) {
         this.idUnidadHomologada = idUnidadHomologada;
+    }
+
+    public Double getLatitud() {
+        return latitud;
+    }
+
+    public void setLatitud(Double latitud) {
+        this.latitud = latitud;
+    }
+
+    public Double getLongitud() {
+        return longitud;
+    }
+
+    public void setLongitud(Double longitud) {
+        this.longitud = longitud;
     }
 
     public String getNombre() {

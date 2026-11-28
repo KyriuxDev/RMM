@@ -101,6 +101,10 @@ public class Equipo implements Serializable {
     @Size(max = 255)
     @Column(name = "motivo_baja")
     private String motivoBaja;
+    /** Usuario con sesión abierta según el agente (p. ej. mauricio.meza); null = nadie. */
+    @Size(max = 100)
+    @Column(name = "usuario_sesion")
+    private String usuarioSesion;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "idEquipo")
     private List<Alerta> alertaList;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "idEquipo")
@@ -346,6 +350,14 @@ public class Equipo implements Serializable {
 
     public void setFechaBaja(Date fechaBaja) {
         this.fechaBaja = fechaBaja;
+    }
+
+    public String getUsuarioSesion() {
+        return usuarioSesion;
+    }
+
+    public void setUsuarioSesion(String usuarioSesion) {
+        this.usuarioSesion = usuarioSesion;
     }
 
     public String getMotivoBaja() {

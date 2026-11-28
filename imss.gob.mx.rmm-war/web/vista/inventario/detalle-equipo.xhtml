@@ -89,6 +89,8 @@
                                 <strong>#{detalleCtrl.ubicacion}</strong></div>
                             <div class="det-dato"><span class="det-etiqueta">Responsable</span>
                                 <strong>#{detalleCtrl.responsable}</strong></div>
+                            <div class="det-dato"><span class="det-etiqueta">Usuario en sesión</span>
+                                <strong class="mono">#{empty detalleCtrl.equipo.usuarioSesion ? '—' : detalleCtrl.equipo.usuarioSesion}</strong></div>
                         </div>
                         <div class="det-fila-datos">
                             <div class="det-dato"><span class="det-etiqueta">Sistema operativo</span>

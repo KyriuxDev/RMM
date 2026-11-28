@@ -23,6 +23,10 @@
         <!-- HU-12: gráficas (Chart.js desde CDN, igual que Leaflet para el mapa) -->
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
         <h:outputScript library="js" name="tableros/graficas.js"/>
+        <!-- Geomapa: Leaflet desde CDN -->
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <h:outputScript library="js" name="tableros/mapa.js"/>
     </ui:define>
 
     <ui:define name="content">
@@ -35,7 +39,8 @@
                     <p class="tenue">#{tableroCtrl.hoy} · Coordinación de Informática, OOAD Oaxaca</p>
                 </div>
                 <p:commandButton value="Actualizar" icon="pi pi-refresh" action="#{tableroCtrl.actualizar}"
-                                 process="@this" update="indicadores panelGrafica panelUnidades panelSinSenal"
+                                 process="@this" update="indicadores panelGrafica panelUnidades panelSinSenal panelMapa"
+                                 oncomplete="RMM.mapaUnidades()"
                                  styleClass="btn btn-contorno"/>
                 <p:button value="Inventario" icon="pi pi-desktop" outcome="/vista/inventario/equipos"
                           styleClass="btn btn-contorno"
@@ -199,21 +204,25 @@
                 </p:outputPanel>
             </div>
 
-            <!-- Mapa -->
+            <!-- Mapa (HU-12): un círculo por unidad con coordenadas -->
             <section class="tarjeta tarjeta-tabla t-mapa">
                 <div class="tarjeta-encabezado">
                     <h2>Geomapa</h2>
-                    <span class="mono tenue">17°04'N 96°43'W</span>
+                    <p:outputPanel id="panelMapa">
+                        <span class="tenue">
+                            <h:outputText value="#{tableroCtrl.unidadesSinCoordenadas} unidad(es) con equipos sin coordenadas"
+                                          rendered="#{tableroCtrl.unidadesSinCoordenadas gt 0}"/>
+                        </span>
+                        <div id="datosMapa" style="display:none"
+                             data-unidades="#{tableroCtrl.mapaUnidadesJson}"
+                             data-enlace="#{request.contextPath}/faces/vista/inventario/equipos.xhtml?unidad="></div>
+                    </p:outputPanel>
                 </div>
                 <div class="mapa-contenedor">
                     <div id="mapaOaxaca"></div>
-                    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-                    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
                     <script>
-                        var mapa = L.map('mapaOaxaca').setView([17.06, -96.72], 8);
-                        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                            maxZoom: 18, attribution: '© OpenStreetMap'
-                        }).addTo(mapa);
+                        RMM.iniciarMapa('mapaOaxaca');
+                        RMM.mapaUnidades();
                     </script>
                 </div>
             </section>
