@@ -4,6 +4,7 @@ import acceso_datos.EquipoFacade;
 import acceso_datos.IngestaFacade;
 import excepciones.Excepciones;
 import ingesta.ConfigAgente;
+import ingesta.HardwareAgente;
 import ingesta.InventarioAgente;
 import ingesta.ParticionAgente;
 import ingesta.PerifericoAgente;
@@ -170,12 +171,8 @@ public class IngestaBean {
             hw.setIdEquipo(equipo);
             equipo.setHardware(hw);
         }
-        hw.setModeloCpu(recortar(datos.modeloCpu, 255));
-        hw.setNucleosCpu(datos.nucleosCpu);
-        hw.setHilosCpu(datos.hilosCpu);
-        hw.setTotalRamGb(redondear(datos.totalRamGb));
-        hw.setModeloPlacaBase(recortar(datos.modeloPlacaBase, 255));
-        hw.setCapacidadDiscoGb(redondear(datos.capacidadDiscoGb));
+        aplicarHardware(hw, datos.modeloCpu, datos.nucleosCpu, datos.hilosCpu,
+                datos.totalRamGb, datos.modeloPlacaBase, datos.capacidadDiscoGb);
 
         if (nuevo) {
             equipoFacade.create(equipo);   // el hardware se inserta en cascada
@@ -318,6 +315,9 @@ public class IngestaBean {
             throw new Excepciones(ERR_DATOS, "Faltan los datos del inventario");
         }
         Equipo equipo = equipoActivo(inv.mac);
+
+        // HU-8: hardware y sistema operativo actuales (registra cambios sin reiniciar el agente)
+        actualizarHardware(equipo, inv.hardware);
 
         // Software: la llave es el nombre
         Map<String, Software> actuales = new HashMap<>();
@@ -663,6 +663,79 @@ public class IngestaBean {
             siguiente = i.getFechaRegistro();
         }
         return true;
+    }
+
+    /**
+     * HU-8: actualiza la ficha de hardware y el sistema operativo con lo que mandó
+     * el agente en el inventario. Si no cambió nada, no escribe.
+     */
+    private void actualizarHardware(Equipo equipo, HardwareAgente h) {
+        if (h == null) {
+            return;   // agente anterior a la 1.1.0: el hardware sólo llega en el registro
+        }
+        boolean cambio = false;
+        String so = recortar(h.nombreSo, 255);
+        String version = recortar(h.versionSo, 255);
+        if (so != null && !so.equals(equipo.getNombreSo())) {
+            equipo.setNombreSo(so);
+            cambio = true;
+        }
+        if (version != null && !version.equals(equipo.getVersionSo())) {
+            equipo.setVersionSo(version);
+            cambio = true;
+        }
+        Hardware hw = equipo.getHardware();
+        if (hw == null) {
+            hw = new Hardware();
+            hw.setIdEquipo(equipo);
+            equipo.setHardware(hw);
+            cambio = true;
+        }
+        cambio |= aplicarHardware(hw, h.modeloCpu, h.nucleosCpu, h.hilosCpu,
+                h.totalRamGb, h.modeloPlacaBase, h.capacidadDiscoGb);
+        if (cambio) {
+            equipoFacade.edit(equipo);   // el hardware va en cascada
+        }
+    }
+
+    /**
+     * Copia la ficha de hardware (registro e inventario usan la misma regla).
+     * Un dato que no llega (null) no borra el que ya estaba.
+     *
+     * @return true si cambió algún dato
+     */
+    private static boolean aplicarHardware(Hardware hw, String modeloCpu, Integer nucleos, Integer hilos,
+            Double ramGb, String placa, Double discoGb) {
+        boolean cambio = false;
+        String cpu = recortar(modeloCpu, 255);
+        if (cpu != null && !cpu.equals(hw.getModeloCpu())) {
+            hw.setModeloCpu(cpu);
+            cambio = true;
+        }
+        if (nucleos != null && !nucleos.equals(hw.getNucleosCpu())) {
+            hw.setNucleosCpu(nucleos);
+            cambio = true;
+        }
+        if (hilos != null && !hilos.equals(hw.getHilosCpu())) {
+            hw.setHilosCpu(hilos);
+            cambio = true;
+        }
+        Double ram = redondear(ramGb);
+        if (ram != null && !ram.equals(hw.getTotalRamGb())) {
+            hw.setTotalRamGb(ram);
+            cambio = true;
+        }
+        String pb = recortar(placa, 255);
+        if (pb != null && !pb.equals(hw.getModeloPlacaBase())) {
+            hw.setModeloPlacaBase(pb);
+            cambio = true;
+        }
+        Double disco = redondear(discoGb);
+        if (disco != null && !disco.equals(hw.getCapacidadDiscoGb())) {
+            hw.setCapacidadDiscoGb(disco);
+            cambio = true;
+        }
+        return cambio;
     }
 
     private static Almacenamiento particionMasLlena(List<Almacenamiento> particiones) {
