@@ -8,8 +8,9 @@
                 template="/plantillas/plantillaPrincipal.xhtml">
 
     <!-- Tableros → Vista general (PR-03, SD-04a). Mismo diseño que el inicio de la intranet:
-         saludo, indicadores (clic = abrir el inventario con ese filtro), equipos por unidad,
-         equipos que llevan más tiempo sin señal y el mapa. -->
+         saludo, indicadores (clic = abrir el inventario con ese filtro), mapa junto a los equipos
+         que llevan más tiempo sin señal y las unidades con menor disponibilidad.
+         La gráfica y la tabla completa por unidad están en Tableros → Indicadores por unidad. -->
 
     <ui:param name="seccion" value="tableros"/>
     <ui:param name="subseccion" value="vista-general"/>
@@ -20,9 +21,6 @@
 
     <ui:define name="estilos">
         <h:outputStylesheet library="css" name="tableros/vista-general.css"/>
-        <!-- HU-12: gráficas (Chart.js desde CDN, igual que Leaflet para el mapa) -->
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-        <h:outputScript library="js" name="tableros/graficas.js"/>
         <!-- Geomapa: Leaflet desde CDN -->
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -39,7 +37,7 @@
                     <p class="tenue">#{tableroCtrl.hoy} · Coordinación de Informática, OOAD Oaxaca</p>
                 </div>
                 <p:commandButton value="Actualizar" icon="pi pi-refresh" action="#{tableroCtrl.actualizar}"
-                                 process="@this" update="indicadores panelGrafica panelUnidades panelSinSenal panelMapa"
+                                 process="@this" update="indicadores panelUnidades panelSinSenal panelMapa"
                                  oncomplete="RMM.mapaUnidades()"
                                  styleClass="btn btn-contorno"/>
                 <p:button value="Inventario" icon="pi pi-desktop" outcome="/vista/inventario/equipos"
@@ -53,69 +51,33 @@
             <!-- Indicadores -->
             <ui:include src="/plantillas/partes/indicadores-resumen.xhtml"/>
 
-            <!-- HU-12: estado de los equipos por unidad (las 8 con más equipos) -->
-            <p:outputPanel id="panelGrafica" layout="block" styleClass="tarjeta tarjeta-tabla t-grafica">
-                <div class="tarjeta-encabezado">
-                    <h2>Estado de los equipos por unidad</h2>
-                    <h:link outcome="/vista/tableros/indicadores-unidad"
-                            value="#{tableroCtrl.hayMasUnidades ? 'Ver todas las unidades' : 'Ver indicadores'}"/>
-                </div>
-                <h:panelGroup layout="block" styleClass="grafica-contenedor" rendered="#{not empty tableroCtrl.unidades}">
-                    <canvas id="graficaUnidades" role="img"
-                            aria-label="Porcentaje de equipos en línea, con alerta y sin conexión por unidad"
-                            data-datos="#{tableroCtrl.graficaUnidades(false)}"
-                            data-enlace="#{request.contextPath}/faces/vista/inventario/equipos.xhtml?unidad="></canvas>
-                    <script>RMM.graficaUnidades('graficaUnidades');</script>
-                </h:panelGroup>
-                <h:panelGroup layout="block" styleClass="sin-datos" rendered="#{empty tableroCtrl.unidades}">
-                    <i class="pi pi-chart-bar"></i>Todavía no hay equipos con unidad asignada
-                </h:panelGroup>
-            </p:outputPanel>
-
-            <div class="tablero-columnas">
-                <!-- Equipos por unidad -->
-                <p:outputPanel id="panelUnidades" layout="block" styleClass="tarjeta tarjeta-tabla">
+            <!-- Mapa y lo que lleva más tiempo sin señal, a la vista sin bajar -->
+            <div class="tablero-columnas columnas-mapa">
+                <!-- Mapa (HU-12): un círculo por unidad con coordenadas -->
+                <section class="tarjeta tarjeta-tabla t-mapa">
                     <div class="tarjeta-encabezado">
-                        <h2>Equipos por unidad</h2>
-                        <h:link outcome="/vista/administracion/estructura" value="Ver estructura"
-                                rendered="#{authCtrl.tienePermiso('ADMINISTRAR')}"/>
+                        <h2>Geomapa</h2>
+                        <p:outputPanel id="panelMapa">
+                            <span class="tenue">
+                                <h:outputText value="#{tableroCtrl.unidadesSinCoordenadas} unidad(es) con equipos sin coordenadas"
+                                              rendered="#{tableroCtrl.unidadesSinCoordenadas gt 0}"/>
+                            </span>
+                            <div id="datosMapa" style="display:none"
+                                 data-unidades="#{tableroCtrl.mapaUnidadesJson}"
+                                 data-enlace="#{request.contextPath}/faces/vista/inventario/equipos.xhtml?unidad="></div>
+                        </p:outputPanel>
                     </div>
-                    <p:dataTable value="#{tableroCtrl.unidades}" var="u" styleClass="tabla-lista"
-                                 rows="10" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false"
-                                 currentPageReportTemplate="Mostrando {startRecord} a {endRecord} de {totalRecords} encontrados"
-                                 paginatorTemplate="{FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {CurrentPageReport}">
-                        <f:facet name="emptyMessage">
-                            <div class="sin-datos"><i class="pi pi-search"></i>Todavía no hay equipos con unidad asignada</div>
-                        </f:facet>
-                        <p:column headerText="Unidad">
-                            <h:link outcome="/vista/inventario/equipos" value="#{u.nombre}" styleClass="enlace">
-                                <f:param name="unidad" value="#{u.idUnidadHomologada}"/>
-                            </h:link>
-                        </p:column>
-                        <p:column headerText="Equipos" styleClass="col-numero" width="80">
-                            <strong>#{u.total}</strong>
-                        </p:column>
-                        <p:column headerText="En línea" styleClass="col-numero" width="80">
-                            <h:outputText value="#{u.enLinea}" styleClass="#{u.enLinea gt 0 ? 'cifra-verde' : 'tenue'}"/>
-                        </p:column>
-                        <p:column headerText="Sin conexión" styleClass="col-numero" width="95">
-                            <h:outputText value="#{u.sinConexion}" styleClass="#{u.sinConexion gt 0 ? '' : 'tenue'}"/>
-                        </p:column>
-                        <p:column headerText="Con alerta" styleClass="col-numero" width="85">
-                            <h:outputText value="#{u.conAlerta}" styleClass="#{u.conAlerta gt 0 ? 'cifra-ambar' : 'tenue'}"/>
-                        </p:column>
-                        <p:column headerText="Disponibilidad" width="170">
-                            <div class="barra-disponibilidad">
-                                <span class="barra"><span class="relleno #{tableroCtrl.claseDisponibilidad(u.disponibilidad)}"
-                                                          style="width: #{u.disponibilidad}%"></span></span>
-                                <span class="valor">#{u.disponibilidad}%</span>
-                            </div>
-                        </p:column>
-                    </p:dataTable>
-                </p:outputPanel>
+                    <div class="mapa-contenedor">
+                        <div id="mapaOaxaca"></div>
+                        <script>
+                            RMM.iniciarMapa('mapaOaxaca');
+                            RMM.mapaUnidades();
+                        </script>
+                    </div>
+                </section>
 
                 <!-- Lo que lleva más tiempo sin señal -->
-                <p:outputPanel id="panelSinSenal" layout="block" styleClass="tarjeta tarjeta-tabla">
+                <p:outputPanel id="panelSinSenal" layout="block" styleClass="tarjeta tarjeta-tabla t-sin-senal">
                     <div class="tarjeta-encabezado">
                         <h2>Sin señal desde hace más tiempo</h2>
                         <h:link outcome="/vista/inventario/equipos" value="Ver todos"
@@ -146,28 +108,36 @@
                 </p:outputPanel>
             </div>
 
-            <!-- Mapa (HU-12): un círculo por unidad con coordenadas -->
-            <section class="tarjeta tarjeta-tabla t-mapa">
+            <!-- Unidades con menor disponibilidad (el detalle completo está en Indicadores por unidad) -->
+            <p:outputPanel id="panelUnidades" layout="block" styleClass="tarjeta tarjeta-tabla">
                 <div class="tarjeta-encabezado">
-                    <h2>Geomapa</h2>
-                    <p:outputPanel id="panelMapa">
-                        <span class="tenue">
-                            <h:outputText value="#{tableroCtrl.unidadesSinCoordenadas} unidad(es) con equipos sin coordenadas"
-                                          rendered="#{tableroCtrl.unidadesSinCoordenadas gt 0}"/>
-                        </span>
-                        <div id="datosMapa" style="display:none"
-                             data-unidades="#{tableroCtrl.mapaUnidadesJson}"
-                             data-enlace="#{request.contextPath}/faces/vista/inventario/equipos.xhtml?unidad="></div>
-                    </p:outputPanel>
+                    <h2>Unidades con menor disponibilidad</h2>
+                    <h:link outcome="/vista/tableros/indicadores-unidad" value="Ver todas las unidades"/>
                 </div>
-                <div class="mapa-contenedor">
-                    <div id="mapaOaxaca"></div>
-                    <script>
-                        RMM.iniciarMapa('mapaOaxaca');
-                        RMM.mapaUnidades();
-                    </script>
-                </div>
-            </section>
+                <ul class="lista-unidades">
+                    <ui:repeat value="#{tableroCtrl.unidadesMenorDisponibilidad}" var="u">
+                        <li>
+                            <h:link outcome="/vista/inventario/equipos" styleClass="fila-unidad">
+                                <f:param name="unidad" value="#{u.idUnidadHomologada}"/>
+                                <span class="fila-unidad-nombre">#{u.nombre}</span>
+                                <span class="fila-unidad-cifras tenue">
+                                    #{u.total} equipos
+                                    <h:outputText value=" · #{u.sinConexion} sin conexión" rendered="#{u.sinConexion gt 0}"/>
+                                    <h:outputText value=" · #{u.conAlerta} con alerta" rendered="#{u.conAlerta gt 0}"/>
+                                </span>
+                                <span class="barra-disponibilidad">
+                                    <span class="barra"><span class="relleno #{tableroCtrl.claseDisponibilidad(u.disponibilidad)}"
+                                                              style="width: #{u.disponibilidad}%"></span></span>
+                                    <span class="valor">#{u.disponibilidad}%</span>
+                                </span>
+                            </h:link>
+                        </li>
+                    </ui:repeat>
+                    <h:panelGroup rendered="#{empty tableroCtrl.unidadesMenorDisponibilidad}">
+                        <li class="todo-bien"><i class="pi pi-info-circle"></i> Todavía no hay equipos con unidad asignada.</li>
+                    </h:panelGroup>
+                </ul>
+            </p:outputPanel>
         </h:form>
     </ui:define>
 

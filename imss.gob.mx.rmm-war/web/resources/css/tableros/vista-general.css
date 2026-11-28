@@ -206,7 +206,34 @@
 
 #mapaOaxaca {
     width: 100%;
-    height: 640px;      /* más alto para que se vea más del estado */
+    height: 440px;      /* cabe junto a "Sin señal" sin tener que bajar */
+}
+
+/* Vista general: mapa (izquierda) | sin señal (derecha), misma altura */
+.tablero-columnas.columnas-mapa { align-items: stretch; }
+.t-sin-senal { display: flex; flex-direction: column; }
+.t-sin-senal .lista-pendientes { flex: 1; max-height: 440px; overflow-y: auto; }
+
+/* Vista general: unidades con menor disponibilidad */
+.lista-unidades { margin: 0; padding: 0; list-style: none; }
+.lista-unidades .fila-unidad {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 220px;
+    align-items: center;
+    gap: 16px;
+    padding: 9px 16px;
+    border-bottom: 1px solid #EBEEF0;
+    color: inherit;
+    text-decoration: none;
+}
+.lista-unidades li:last-child .fila-unidad { border-bottom: none; }
+.lista-unidades .fila-unidad:hover { background-color: #EAF3FA; }
+.fila-unidad-nombre { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fila-unidad-cifras { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lista-unidades .todo-bien { display: flex; align-items: center; gap: 8px; padding: 20px 16px; font-size: 13px; color: var(--texto-sec); }
+
+@media (max-width: 800px) {
+    .lista-unidades .fila-unidad { grid-template-columns: 1fr; gap: 4px; }
 }
 
 @media (max-width: 1100px) {
