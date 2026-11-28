@@ -60,6 +60,11 @@ public class IngestaBean {
         return Integer.getInteger("rmm.agente.intervaloSeg", 60);
     }
 
+    /** Versión del agente que se distribuye; los que reportan otra salen como desactualizados. */
+    public static String versionAgenteActual() {
+        return System.getProperty("rmm.agente.versionActual", "1.1.0");
+    }
+
     /** Cada cuántos minutos manda inventario de software y periféricos. */
     public static int intervaloInventarioMin() {
         return Integer.getInteger("rmm.agente.inventarioMin", 1440);
@@ -165,6 +170,9 @@ public class IngestaBean {
         asignarAreaPorIp(equipo);
         equipo.setNombreSo(recortar(datos.nombreSo, 255));
         equipo.setVersionSo(recortar(datos.versionSo, 255));
+        if (datos.versionAgente != null) {
+            equipo.setVersionAgente(recortar(datos.versionAgente, 20));
+        }
 
         // 2: create(modeloCpu, nucleosCpu, totalRamGb, capacidadDiscoGb) — composición
         Hardware hw = equipo.getHardware();
