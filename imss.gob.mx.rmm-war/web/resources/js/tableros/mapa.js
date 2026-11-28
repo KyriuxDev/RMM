@@ -1,6 +1,6 @@
 /*
  * Geomapa de la Vista general: un círculo por unidad.
- *   - Fondo claro (CARTO Positron) para que resalten los colores de estado.
+ *   - Fondo OpenStreetMap aclarado con CSS para que resalten los colores de estado.
  *   - Tamaño: según cuántos equipos tiene; el número de equipos va dentro.
  *   - Color: disponibilidad (mismos cortes que la barra de la tabla):
  *       >= 90 % verde, >= 70 % ámbar, < 70 % rojo.
@@ -139,9 +139,9 @@ window.RMM = window.RMM || {};
             return;
         }
         window.mapa = L.map(idDiv).setView([17.06, -96.72], 8);
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            maxZoom: 19, subdomains: 'abcd',
-            attribution: '© OpenStreetMap · © CARTO'
+        // Mosaicos de OpenStreetMap (sin llave); el tono claro se da con CSS (.mapa-contenedor .leaflet-tile-pane)
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18, attribution: '© OpenStreetMap'
         }).addTo(window.mapa);
 
         var leyenda = L.control({position: 'bottomright'});

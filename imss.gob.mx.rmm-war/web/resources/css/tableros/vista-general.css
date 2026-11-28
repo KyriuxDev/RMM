@@ -265,3 +265,6 @@
     border: 1px solid #F2CF8C;
 }
 .aviso-tablero .pi { font-size: 16px; }
+
+/* Geomapa: fondo de OpenStreetMap en gris claro (sólo los mosaicos, no los círculos) */
+.mapa-contenedor .leaflet-tile-pane { filter: grayscale(0.85) brightness(1.06) contrast(0.92); }
