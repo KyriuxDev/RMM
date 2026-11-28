@@ -195,6 +195,16 @@ public class TableroController implements Serializable {
                 .toList();
     }
 
+    /** Vista general: las 5 unidades con equipos que tienen la disponibilidad más baja. */
+    public List<FilaUnidad> getUnidadesMenorDisponibilidad() {
+        return unidades.stream()
+                .filter(u -> u.getTotal() > 0)
+                .sorted(Comparator.comparingLong(FilaUnidad::getDisponibilidad)
+                        .thenComparing(Comparator.comparingLong(FilaUnidad::getTotal).reversed()))
+                .limit(5)
+                .toList();
+    }
+
     public List<FilaUnidad> getUnidades() {
         return unidades;
     }
