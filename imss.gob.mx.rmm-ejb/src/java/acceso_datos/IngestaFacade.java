@@ -8,6 +8,8 @@ import java.util.List;
 import modelo.Alerta;
 import modelo.Equipo;
 import modelo.Informe;
+import modelo.RedUnidad;
+import modelo.Area;
 import modelo.Periferico;
 import modelo.SesionMonitoreo;
 import modelo.Software;
@@ -144,5 +146,21 @@ public class IngestaFacade {
                 + " AND s.idEquipo.estaActivo = true", Equipo.class)
                 .setParameter("n", nombre.toLowerCase(java.util.Locale.ROOT))
                 .getResultList();
+    }
+
+    /**
+     * Área que corresponde a una IP según la tabla red_unidad (los 3 primeros
+     * octetos), o null si la red no está registrada o no tiene área.
+     */
+    public Area areaDeIp(String ip) {
+        if (ip == null) {
+            return null;
+        }
+        String[] p = ip.trim().split("\\.");
+        if (p.length != 4) {
+            return null;   // no es IPv4
+        }
+        RedUnidad r = em.find(RedUnidad.class, p[0] + "." + p[1] + "." + p[2]);
+        return r == null ? null : r.getIdArea();
     }
 }

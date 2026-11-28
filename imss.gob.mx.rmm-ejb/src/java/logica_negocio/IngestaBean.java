@@ -161,6 +161,8 @@ public class IngestaBean {
         }
         equipo.setHostname(hostname);
         equipo.setIpLocal(recortar(datos.ipLocal, 45));
+        // La unidad (área) sale de la red de su IP; nunca cambia una que ya asignó alguien
+        asignarAreaPorIp(equipo);
         equipo.setNombreSo(recortar(datos.nombreSo, 255));
         equipo.setVersionSo(recortar(datos.versionSo, 255));
 
@@ -207,6 +209,8 @@ public class IngestaBean {
         if (t.ipLocal != null) {
             equipo.setIpLocal(recortar(t.ipLocal, 45));
         }
+        // Equipos registrados antes de la tabla de redes: toman su unidad aquí
+        asignarAreaPorIp(equipo);
         // Quién está usando el equipo (null = nadie con sesión abierta)
         equipo.setUsuarioSesion(recortar(t.usuarioSesion, 100));
 
@@ -736,6 +740,20 @@ public class IngestaBean {
             cambio = true;
         }
         return cambio;
+    }
+
+    /**
+     * Si el equipo todavía no tiene área, le asigna la de la red de su IP
+     * (tabla red_unidad). No toca equipos que ya tienen área.
+     */
+    private void asignarAreaPorIp(Equipo equipo) {
+        if (equipo.getIdArea() != null) {
+            return;
+        }
+        modelo.Area area = ingestaFacade.areaDeIp(equipo.getIpLocal());
+        if (area != null) {
+            equipo.setIdArea(area);
+        }
     }
 
     private static Almacenamiento particionMasLlena(List<Almacenamiento> particiones) {
