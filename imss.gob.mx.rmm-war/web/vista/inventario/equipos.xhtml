@@ -177,6 +177,9 @@
                         </p:column>
                         <p:column headerText="Responsable">
                             <h:outputText value="#{e.idUsuario.nombre}" rendered="#{not empty e.idUsuario}"/>
+                            <h:outputText value="#{equiposCtrl.encargadosUnidad(e)}" styleClass="tenue"
+                                          title="Encargados de la unidad (el equipo no tiene responsable propio)"
+                                          rendered="#{empty e.idUsuario and not empty equiposCtrl.encargadosUnidad(e)}"/>
                         </p:column>
                         <p:column headerText="Estado" width="120" sortBy="#{e.estadoConexion}">
                             <h:outputText value="#{e.estadoConexion}" styleClass="estado #{equiposCtrl.claseEstado(e)}"
@@ -236,6 +239,9 @@
                                 </p:column>
                                 <p:column headerText="Responsable">
                                     <h:outputText value="#{e.idUsuario.nombre}" rendered="#{not empty e.idUsuario}"/>
+                                    <h:outputText value="#{equiposCtrl.encargadosUnidad(e)}" styleClass="tenue"
+                                                  title="Encargados de la unidad (el equipo no tiene responsable propio)"
+                                                  rendered="#{empty e.idUsuario and not empty equiposCtrl.encargadosUnidad(e)}"/>
                                 </p:column>
                                 <p:column headerText="Estado" width="120" sortBy="#{e.estadoConexion}">
                                     <h:outputText value="#{e.estadoConexion}" styleClass="estado #{equiposCtrl.claseEstado(e)}"/>
