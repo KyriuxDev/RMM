@@ -109,6 +109,21 @@ public class GestionAlertasFacade {
     // ------------------------------------------------------------------
 
     /** Usuarios activos con su rol; el filtro por permiso se hace en el bean. */
+    /**
+     * HU-15: usuarios activos responsables de algún equipo activo de la misma
+     * unidad que el equipo indicado, más el responsable del propio equipo.
+     */
+    public List<Usuario> responsablesDeUnidad(Integer idEquipo) {
+        return em.createQuery(
+                "SELECT DISTINCT u FROM Equipo e JOIN e.idUsuario u LEFT JOIN e.idArea a"
+                + " WHERE u.estaActivo = true AND e.estaActivo = true"
+                + " AND (e.idEquipo = :id OR a.idUnidadHomologada ="
+                + "   (SELECT xa.idUnidadHomologada FROM Equipo x JOIN x.idArea xa WHERE x.idEquipo = :id))",
+                Usuario.class)
+                .setParameter("id", idEquipo)
+                .getResultList();
+    }
+
     public List<Usuario> usuariosActivos() {
         return em.createQuery(
                 "SELECT u FROM Usuario u JOIN FETCH u.idRol WHERE u.estaActivo = true ORDER BY u.nombre",

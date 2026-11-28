@@ -45,8 +45,13 @@ import modelo.Usuario;
  *     solo corre si la alerta sí se guardó y un error de correo no deshace la ingesta.
  *   - El envío es asíncrono para no frenar al agente. Cada destinatario queda en
  *     la tabla notificacion; si falla, se reintenta hasta MAX_INTENTOS veces.
- *   - Destinatarios de una alerta crítica: usuarios activos con permiso GESTIONAR_ALERTAS.
- *     "Escalar" manda a los usuarios activos con permiso ADMINISTRAR (jefatura).
+ *   - Alerta crítica (HU-15): al personal técnico responsable de la unidad afectada:
+ *     usuarios con permiso GESTIONAR_ALERTAS que son responsables de algún equipo de
+ *     esa unidad (o del propio equipo). Si la unidad no tiene ninguno, a todos los
+ *     que tienen permiso GESTIONAR_ALERTAS, para que nadie se quede sin aviso.
+ *   - Riesgo de seguridad (HU-4), crítico o no: también a la jefatura (permiso
+ *     ADMINISTRAR), por su gravedad institucional.
+ *   - "Escalar" manda a los usuarios activos con permiso ADMINISTRAR (jefatura).
  *   - El servidor SMTP NO está en el repo: es el recurso JavaMail "mail/rmm" de GlassFish
  *     (ver configurar-correo-glassfish.md).
  *
@@ -85,17 +90,62 @@ public class NotificacionBean {
     // HU-15: observador del evento
     // ------------------------------------------------------------------
 
-    /** Solo las alertas críticas mandan correo. */
+    /**
+     * HU-15 y HU-4: alertas críticas → técnicos de la unidad; riesgo de seguridad
+     * → además la jefatura. Las demás alertas no mandan correo.
+     */
     public void alGenerarse(@Observes(during = TransactionPhase.AFTER_SUCCESS) AlertaGenerada evento) {
         try {
-            if (evento == null || !evento.esCritica() || evento.alerta().getIdAlerta() == null) {
+            if (evento == null || evento.alerta() == null || evento.alerta().getIdAlerta() == null) {
                 return;
             }
-            contexto.getBusinessObject(NotificacionBean.class)
-                    .enviarAsync(evento.alerta().getIdAlerta(), Permiso.GESTIONAR_ALERTAS.name(), "Alerta crítica");
+            Alerta a = evento.alerta();
+            boolean seguridad = IngestaBean.TIPO_RIESGO_SEGURIDAD.equals(a.getTipoAlerta());
+            if (!evento.esCritica() && !seguridad) {
+                return;
+            }
+            Map<Integer, Usuario> dest = new LinkedHashMap<>();
+            if (evento.esCritica()) {
+                for (Usuario u : tecnicosDeUnidad(a.getIdEquipo() == null ? null : a.getIdEquipo().getIdEquipo())) {
+                    dest.putIfAbsent(u.getIdUsuario(), u);
+                }
+            }
+            if (seguridad) {
+                for (Usuario u : destinatarios(Permiso.ADMINISTRAR.name())) {
+                    dest.putIfAbsent(u.getIdUsuario(), u);
+                }
+            }
+            if (dest.isEmpty()) {
+                LOG.log(Level.WARNING, "La alerta {0} no tiene destinatarios con correo", a.getIdAlerta());
+                return;
+            }
+            contexto.getBusinessObject(NotificacionBean.class).enviarAsyncA(a.getIdAlerta(),
+                    new ArrayList<>(dest.keySet()), seguridad ? "Riesgo de seguridad" : "Alerta crítica");
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "No se pudo programar el correo de la alerta", e);
         }
+    }
+
+    /**
+     * HU-15: técnicos (permiso GESTIONAR_ALERTAS, con correo) responsables de la
+     * unidad del equipo. Si no hay, todos los que tienen permiso GESTIONAR_ALERTAS.
+     */
+    public List<Usuario> tecnicosDeUnidad(Integer idEquipo) {
+        String permiso = Permiso.GESTIONAR_ALERTAS.name();
+        List<Usuario> r = new ArrayList<>();
+        if (idEquipo != null) {
+            for (Usuario u : facade.responsablesDeUnidad(idEquipo)) {
+                if (tienePermisoYCorreo(u, permiso)) {
+                    r.add(u);
+                }
+            }
+        }
+        return r.isEmpty() ? destinatarios(permiso) : r;
+    }
+
+    private static boolean tienePermisoYCorreo(Usuario u, String permiso) {
+        return u.getIdRol() != null && u.getIdRol().obtenerPermisos().contains(permiso)
+                && u.getCorreo() != null && !u.getCorreo().isBlank();
     }
 
     /** "Escalar" (Alertas activas): correo a la jefatura. Regresa a cuántas personas se les avisará. */
@@ -121,6 +171,24 @@ public class NotificacionBean {
     // Envío
     // ------------------------------------------------------------------
 
+    /** Envío a usuarios concretos (HU-15 / HU-4). */
+    @Asynchronous
+    @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
+    public void enviarAsyncA(Integer idAlerta, List<Integer> idsUsuario, String encabezado) {
+        try {
+            List<Usuario> dest = new ArrayList<>();
+            for (Integer id : idsUsuario) {
+                Usuario u = usuarioFacade.find(id);
+                if (u != null && u.getCorreo() != null && !u.getCorreo().isBlank()) {
+                    dest.add(u);
+                }
+            }
+            enviarA(idAlerta, dest, encabezado);
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "No se pudo enviar el correo de la alerta " + idAlerta, e);
+        }
+    }
+
     @Asynchronous
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     public void enviarAsync(Integer idAlerta, String permiso, String encabezado) {
@@ -132,14 +200,18 @@ public class NotificacionBean {
     }
 
     private void enviar(Integer idAlerta, String permiso, String encabezado) {
-        Alerta a = facade.alertaConEquipo(idAlerta);
-        if (a == null) {
-            return;
-        }
         List<Usuario> dest = destinatarios(permiso);
         if (dest.isEmpty()) {
             LOG.log(Level.WARNING, "La alerta {0} no tiene destinatarios con permiso {1}",
                     new Object[] {idAlerta, permiso});
+            return;
+        }
+        enviarA(idAlerta, dest, encabezado);
+    }
+
+    private void enviarA(Integer idAlerta, List<Usuario> dest, String encabezado) {
+        Alerta a = facade.alertaConEquipo(idAlerta);
+        if (a == null || dest.isEmpty()) {
             return;
         }
         String asunto = "[RMM] " + encabezado + ": " + a.getIdEquipo().getHostname();
