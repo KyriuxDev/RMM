@@ -131,7 +131,9 @@
                         <h:link outcome="/vista/monitoreo/equipo" value="#{f.equipo.hostname}" styleClass="enlace mono">
                             <f:param name="id" value="#{f.equipo.idEquipo}"/>
                         </h:link>
-                        <div class="tenue sub">#{monitoreoCtrl.unidad(f.equipo)}</div>
+                        <div class="tenue sub">#{monitoreoCtrl.unidad(f.equipo)}<h:outputText
+                                value=" · #{f.equipo.usuarioSesion}" rendered="#{not empty f.equipo.usuarioSesion}"
+                                title="Usuario con sesión abierta"/></div>
                     </p:column>
                     <p:column headerText="Estado" width="95" sortBy="#{f.equipo.estadoConexion}">
                         <h:outputText value="#{empty f.equipo.estadoConexion ? 'OFFLINE' : f.equipo.estadoConexion}"

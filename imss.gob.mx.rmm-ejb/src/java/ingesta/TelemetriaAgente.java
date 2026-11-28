@@ -23,5 +23,7 @@ public class TelemetriaAgente {
     public Double traficoRedTxMb;
     public Integer totalProcesos;
     public String ipLocal;
+    /** Usuario con sesión abierta en el equipo (p. ej. mauricio.meza); null = nadie. */
+    public String usuarioSesion;
     public List<ParticionAgente> particiones = new ArrayList<>();
 }

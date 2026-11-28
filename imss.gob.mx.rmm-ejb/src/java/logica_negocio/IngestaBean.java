@@ -202,6 +202,8 @@ public class IngestaBean {
         if (t.ipLocal != null) {
             equipo.setIpLocal(recortar(t.ipLocal, 45));
         }
+        // Quién está usando el equipo (null = nadie con sesión abierta)
+        equipo.setUsuarioSesion(recortar(t.usuarioSesion, 100));
 
         // 9–14: registrarInforme(datosTelemetria) → Informe + Almacenamiento por partición
         Date fechaCaptura = (t.timestampMs <= 0 || t.timestampMs > ahora.getTime())

@@ -63,7 +63,7 @@ public class EquipoFacade extends AbstractFacade<Equipo> {
                 + " LEFT JOIN a.idUnidadCc ucc LEFT JOIN ucc.claveCc cc WHERE 1 = 1");
         if (texto != null) {
             jpql.append(" AND (LOWER(e.hostname) LIKE :t OR LOWER(e.direccionMac) LIKE :t"
-                    + " OR LOWER(e.ipLocal) LIKE :t OR LOWER(uh.nombre) LIKE :t OR LOWER(cc.descripcion) LIKE :t)");
+                    + " OR LOWER(e.ipLocal) LIKE :t OR LOWER(e.usuarioSesion) LIKE :t OR LOWER(uh.nombre) LIKE :t OR LOWER(cc.descripcion) LIKE :t)");
         }
         if (estado != null) {
             jpql.append(" AND e.estadoConexion = :estado");
