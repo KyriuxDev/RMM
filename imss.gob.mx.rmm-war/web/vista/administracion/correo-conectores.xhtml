@@ -45,9 +45,11 @@
                 </p:outputPanel>
                 <div class="al-bloque">
                     <h3>Cómo funciona</h3>
-                    Cuando el sistema genera una alerta <strong>crítica</strong> se manda un correo a los usuarios
-                    activos con permiso de Alertas. Al escalar una alerta, el correo va a los usuarios con permiso de
-                    Administración. Si un envío falla se reintenta hasta #{correoCtrl.intentos} veces; el resultado se ve en
+                    Cuando el sistema genera una alerta <strong>crítica</strong> se manda un correo al personal
+                    técnico responsable de la unidad afectada (usuarios con permiso de Alertas que tienen a su cargo
+                    equipos de esa unidad); si la unidad no tiene ninguno, a todos los usuarios con permiso de Alertas.
+                    Las alertas de <strong>riesgo de seguridad</strong> (antivirus desactivado o software no autorizado)
+                    se mandan también a la jefatura (permiso de Administración), igual que las alertas escaladas. Si un envío falla se reintenta hasta #{correoCtrl.intentos} veces; el resultado se ve en
                     Alertas → Notificaciones. El correo de prueba se manda al correo de su propio usuario.
                 </div>
             </section>
@@ -55,7 +57,7 @@
             <!-- Quién recibe -->
             <p:outputPanel id="panelDestinatarios" layout="block" styleClass="al-dos-col">
                 <section class="tarjeta tarjeta-tabla">
-                    <p class="al-nota">Reciben las alertas críticas (permiso de Alertas)</p>
+                    <p class="al-nota">Personal técnico (permiso de Alertas). Una alerta crítica le llega a los responsables de equipos de la unidad afectada; si la unidad no tiene ninguno, a todos estos.</p>
                     <p:dataTable value="#{correoCtrl.destinatarios}" var="u" styleClass="tabla-lista">
                         <f:facet name="emptyMessage">
                             <div class="sin-datos"><i class="pi pi-users"></i>Ningún usuario activo tiene permiso de Alertas</div>
@@ -66,7 +68,7 @@
                     </p:dataTable>
                 </section>
                 <section class="tarjeta tarjeta-tabla">
-                    <p class="al-nota">Reciben las alertas escaladas (permiso de Administración)</p>
+                    <p class="al-nota">Jefatura (permiso de Administración): recibe las alertas de riesgo de seguridad y las escaladas.</p>
                     <p:dataTable value="#{correoCtrl.jefatura}" var="u" styleClass="tabla-lista">
                         <f:facet name="emptyMessage">
                             <div class="sin-datos"><i class="pi pi-users"></i>Ningún usuario activo tiene permiso de Administración</div>
