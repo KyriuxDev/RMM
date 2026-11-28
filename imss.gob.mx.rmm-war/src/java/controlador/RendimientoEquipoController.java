@@ -215,6 +215,16 @@ public class RendimientoEquipoController implements Serializable {
         return pct == null ? "" : pct >= 90 ? "alto" : pct >= 70 ? "medio" : "normal";
     }
 
+    /** HU-2: semáforo según el umbral que aplica al equipo (ver MonitoreoBean.claseSemaforo). */
+    public String semaforo(Double pct, Double umbral) {
+        return logica_negocio.MonitoreoBean.claseSemaforo(pct, umbral);
+    }
+
+    /** "Umbral de alerta: 85 %" para el title de la barra. */
+    public String textoUmbral(Double umbral) {
+        return umbral == null ? "Sin umbral configurado" : "Umbral de alerta: " + Math.round(umbral) + " %";
+    }
+
     public long ancho(Double pct) {
         return pct == null ? 0 : Math.round(Math.max(0, Math.min(100, pct)));
     }

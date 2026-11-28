@@ -40,6 +40,9 @@ public class MonitoreoBean {
     @EJB
     private MonitoreoFacade monitoreoFacade;
 
+    @EJB
+    private IngestaBean ingestaBean;
+
     // ------------------------------------------------------------------
     // Lista de equipos con su último informe
     // ------------------------------------------------------------------
@@ -59,8 +62,11 @@ public class MonitoreoBean {
             }
         }
         List<FilaMonitoreo> r = new ArrayList<>(equipos.size());
+        List<modelo.UmbralAlerta> activos = ingestaBean.umbralesActivos();   // una sola consulta
         for (Equipo e : equipos) {
-            r.add(new FilaMonitoreo(e, ultimos.get(e.getIdEquipo())));
+            FilaMonitoreo f = new FilaMonitoreo(e, ultimos.get(e.getIdEquipo()));
+            f.ponerUmbrales(ingestaBean.valoresUmbral(e, activos));
+            r.add(f);
         }
         return r;
     }
@@ -72,7 +78,23 @@ public class MonitoreoBean {
     /** Último informe de un equipo (null si nunca ha reportado). */
     public FilaMonitoreo ultimo(Equipo e) {
         List<Informe> l = monitoreoFacade.ultimosInformes(List.of(e.getIdEquipo()));
-        return new FilaMonitoreo(e, l.isEmpty() ? null : l.get(0));
+        FilaMonitoreo f = new FilaMonitoreo(e, l.isEmpty() ? null : l.get(0));
+        f.ponerUmbrales(ingestaBean.valoresUmbral(e, ingestaBean.umbralesActivos()));
+        return f;
+    }
+
+    /**
+     * HU-2: color del semáforo de uso según el umbral que aplica al equipo:
+     * rojo ("alto") desde el umbral, ámbar ("medio") en los 10 puntos antes del
+     * umbral, verde ("normal") por debajo. Sin umbral configurado: 70 / 90 %.
+     */
+    public static String claseSemaforo(Double pct, Double umbral) {
+        if (pct == null) {
+            return "";
+        }
+        double rojo = umbral == null ? 90 : umbral;
+        double ambar = umbral == null ? 70 : Math.max(0, umbral - 10);
+        return pct >= rojo ? "alto" : pct >= ambar ? "medio" : "normal";
     }
 
     public List<SesionMonitoreo> sesiones(Integer idEquipo, int maximo) {
@@ -319,6 +341,9 @@ public class MonitoreoBean {
         private final Double redTxMb;
         private final Integer procesos;
         private final List<Almacenamiento> particiones;
+        private Double umbralCpu;
+        private Double umbralRam;
+        private Double umbralDisco;
 
         FilaMonitoreo(Equipo e, Informe i) {
             this.equipo = e;
@@ -359,6 +384,25 @@ public class MonitoreoBean {
 
         public Equipo getEquipo() {
             return equipo;
+        }
+
+        void ponerUmbrales(Map<String, Double> u) {
+            umbralCpu = u.get("CPU");
+            umbralRam = u.get("RAM");
+            umbralDisco = u.get("DISCO");
+        }
+
+        /** Umbral de CPU que aplica al equipo (null = no hay). */
+        public Double getUmbralCpu() {
+            return umbralCpu;
+        }
+
+        public Double getUmbralRam() {
+            return umbralRam;
+        }
+
+        public Double getUmbralDisco() {
+            return umbralDisco;
         }
 
         /** Fecha de la última captura (null = nunca ha reportado). */

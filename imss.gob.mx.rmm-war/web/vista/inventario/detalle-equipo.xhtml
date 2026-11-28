@@ -121,14 +121,14 @@
                             <h:panelGroup rendered="#{detalleCtrl.ultimo.conDatos}" layout="block" styleClass="medidores">
                                 <div class="medidor">
                                     <span class="etiqueta">#{detalleCtrl.etiquetaCpu}</span>
-                                    <div class="uso #{detalleCtrl.claseUso(detalleCtrl.ultimo.cpu)}">
+                                    <div class="uso #{detalleCtrl.semaforo(detalleCtrl.ultimo.cpu, detalleCtrl.ultimo.umbralCpu)}" title="#{detalleCtrl.textoUmbral(detalleCtrl.ultimo.umbralCpu)}">
                                         <span class="barra"><span class="relleno" style="width: #{detalleCtrl.ancho(detalleCtrl.ultimo.cpu)}%"></span></span>
                                         <span class="valor">#{detalleCtrl.porcentaje(detalleCtrl.ultimo.cpu)}</span>
                                     </div>
                                 </div>
                                 <div class="medidor">
                                     <span class="etiqueta">#{detalleCtrl.etiquetaRam}</span>
-                                    <div class="uso #{detalleCtrl.claseUso(detalleCtrl.ultimo.ram)}">
+                                    <div class="uso #{detalleCtrl.semaforo(detalleCtrl.ultimo.ram, detalleCtrl.ultimo.umbralRam)}" title="#{detalleCtrl.textoUmbral(detalleCtrl.ultimo.umbralRam)}">
                                         <span class="barra"><span class="relleno" style="width: #{detalleCtrl.ancho(detalleCtrl.ultimo.ram)}%"></span></span>
                                         <span class="valor">#{detalleCtrl.porcentaje(detalleCtrl.ultimo.ram)}</span>
                                     </div>
@@ -136,7 +136,7 @@
                                 </div>
                                 <div class="medidor">
                                     <span class="etiqueta">#{detalleCtrl.etiquetaDisco}</span>
-                                    <div class="uso #{detalleCtrl.claseUso(detalleCtrl.ultimo.disco)}">
+                                    <div class="uso #{detalleCtrl.semaforo(detalleCtrl.ultimo.disco, detalleCtrl.ultimo.umbralDisco)}" title="#{detalleCtrl.textoUmbral(detalleCtrl.ultimo.umbralDisco)}">
                                         <span class="barra"><span class="relleno" style="width: #{detalleCtrl.ancho(detalleCtrl.ultimo.disco)}%"></span></span>
                                         <span class="valor">#{detalleCtrl.porcentaje(detalleCtrl.ultimo.disco)}</span>
                                     </div>

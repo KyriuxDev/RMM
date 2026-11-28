@@ -9,7 +9,6 @@ import ingesta.ParticionAgente;
 import ingesta.PerifericoAgente;
 import ingesta.RegistroAgente;
 import ingesta.RespuestaIngesta;
-import ingesta.SeguridadAgente;
 import ingesta.SoftwareAgente;
 import ingesta.TelemetriaAgente;
 import jakarta.ejb.EJB;
@@ -63,6 +62,15 @@ public class IngestaBean {
     /** Cada cuántos minutos manda inventario de software y periféricos. */
     public static int intervaloInventarioMin() {
         return Integer.getInteger("rmm.agente.inventarioMin", 1440);
+    }
+
+    /**
+     * HU-4: cuántos segundos debe sostenerse el uso alto de CPU o RAM para generar
+     * alerta (evita falsas alarmas por picos de un momento). El disco no lo usa:
+     * un disco lleno no es un pico.
+     */
+    public static int persistenciaUsoSeg() {
+        return Integer.getInteger("rmm.alertas.persistenciaSeg", 180);
     }
 
     /** Intervalos sin señal para considerar al equipo OFFLINE (como nodata() de Zabbix). */
@@ -252,12 +260,22 @@ public class IngestaBean {
 
         int alertas = 0;
         boolean excedido = false;
+        List<Informe> anteriores = null;   // se consultan sólo si hace falta
         for (Map.Entry<String, UmbralAlerta> e : umbralesQueAplican(equipo).entrySet()) {
             String recurso = e.getKey();
             UmbralAlerta umbral = e.getValue();
             Double valor = uso.get(recurso);
             if (valor == null || valor < umbral.getValorUmbral()) {
                 continue;
+            }
+            // HU-4: CPU y RAM sólo cuentan si el uso alto se sostiene (no es un pico)
+            if (!"DISCO".equals(recurso)) {
+                if (anteriores == null) {
+                    anteriores = ingestaFacade.informesAnteriores(equipo, fechaCaptura, capturasPersistencia() - 1);
+                }
+                if (!sostenido(recurso, umbral.getValorUmbral(), anteriores, totalRam, fechaCaptura)) {
+                    continue;
+                }
             }
             excedido = true;
             // 4–6 (iteración 3): la alerta se crea una sola vez mientras siga "Activa"
@@ -355,26 +373,27 @@ public class IngestaBean {
         }
         perActuales.values().forEach(ingestaFacade::eliminar);   // desconectado
 
-        // HU-4: riesgo de seguridad (antivirus / firewall apagados)
-        revisarSeguridad(equipo, inv.seguridad);
+        // HU-4: riesgo de seguridad (antivirus apagado o software no autorizado)
+        revisarSeguridad(equipo,
+                inv.seguridad == null ? null : inv.seguridad.antivirusActivo,
+                inv.seguridad == null ? null : inv.seguridad.antivirusNombre);
     }
 
     /**
-     * Genera una alerta "RiesgoSeguridad" si el agente confirmó que el
-     * antivirus o el firewall están apagados. Solo un false genera alerta;
-     * null (no se pudo saber) se ignora. Una sola alerta activa por equipo:
-     * mientras siga "Activa" no se repite en cada inventario.
+     * HU-4: alerta "RiesgoSeguridad" si el agente confirmó que el antivirus está
+     * apagado o no hay, o si el equipo tiene software marcado como no autorizado.
+     * El firewall de Windows NO cuenta: por política del IMSS está desactivado en
+     * todos los equipos (el agente lo sigue reportando, pero se ignora).
+     * Una sola alerta activa por equipo: mientras siga "Activa" no se repite.
      *
-     * Gravedad: Critica si falta el antivirus (dispara el correo de HU-15),
-     * Advertencia si solo es el firewall.
+     * Gravedad: Critica si falta el antivirus; Advertencia si sólo es software.
+     *
+     * @param antivirusActivo false = confirmado apagado; null = no se sabe (no alerta)
      */
-    private void revisarSeguridad(Equipo equipo, SeguridadAgente seg) {
-        if (seg == null) {
-            return;
-        }
-        boolean sinAntivirus = Boolean.FALSE.equals(seg.antivirusActivo);
-        boolean sinFirewall = Boolean.FALSE.equals(seg.firewallActivo);
-        if (!sinAntivirus && !sinFirewall) {
+    public void revisarSeguridad(Equipo equipo, Boolean antivirusActivo, String antivirusNombre) {
+        boolean sinAntivirus = Boolean.FALSE.equals(antivirusActivo);
+        List<String> noAutorizado = ingestaFacade.softwareNoAutorizado(equipo);
+        if (!sinAntivirus && noAutorizado.isEmpty()) {
             return;
         }
         if (ingestaFacade.existeAlertaActivaSinUmbral(equipo, TIPO_RIESGO_SEGURIDAD)) {
@@ -382,11 +401,13 @@ public class IngestaBean {
         }
         List<String> problemas = new ArrayList<>();
         if (sinAntivirus) {
-            problemas.add(seg.antivirusNombre == null || seg.antivirusNombre.isBlank()
-                    ? "sin antivirus" : "antivirus desactivado (" + seg.antivirusNombre.trim() + ")");
+            problemas.add(antivirusNombre == null || antivirusNombre.isBlank()
+                    ? "sin antivirus" : "antivirus desactivado (" + antivirusNombre.trim() + ")");
         }
-        if (sinFirewall) {
-            problemas.add("firewall desactivado");
+        if (!noAutorizado.isEmpty()) {
+            String lista = String.join(", ", noAutorizado.subList(0, Math.min(3, noAutorizado.size())))
+                    + (noAutorizado.size() > 3 ? " y " + (noAutorizado.size() - 3) + " más" : "");
+            problemas.add("software no autorizado (" + lista + ")");
         }
         Alerta a = new Alerta();
         a.setIdEquipo(equipo);
@@ -399,6 +420,16 @@ public class IngestaBean {
         a.setEstado(ESTADO_ALERTA_ACTIVA);
         ingestaFacade.crearAlerta(a);
         alertaGenerada.fire(new AlertaGenerada(a));
+    }
+
+    /**
+     * HU-4/HU-8: al marcar un software como no autorizado, avisa en los equipos
+     * que lo tienen (sin esperar al siguiente inventario del agente).
+     */
+    public void alertarSoftwareNoAutorizado(String nombre) {
+        for (Equipo e : ingestaFacade.equiposConSoftware(nombre)) {
+            revisarSeguridad(e, null, null);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -481,9 +512,29 @@ public class IngestaBean {
      * al equipo: EQUIPO > AREA > UNIDAD > CLASIFICACION > GLOBAL (HU-3).
      */
     private Map<String, UmbralAlerta> umbralesQueAplican(Equipo equipo) {
+        return umbralesQueAplican(equipo, ingestaFacade.umbralesActivos());
+    }
+
+    /** Umbrales activos (para calcular los de muchos equipos con una sola consulta). */
+    public List<UmbralAlerta> umbralesActivos() {
+        return ingestaFacade.umbralesActivos();
+    }
+
+    /**
+     * HU-2: valor del umbral (porcentaje) que aplica a un equipo por recurso:
+     * "CPU", "RAM" y "DISCO". Misma regla que las alertas (gana el más específico),
+     * así el semáforo de monitoreo y las alertas siempre coinciden.
+     */
+    public Map<String, Double> valoresUmbral(Equipo equipo, List<UmbralAlerta> activos) {
+        Map<String, Double> r = new HashMap<>();
+        umbralesQueAplican(equipo, activos).forEach((recurso, u) -> r.put(recurso, u.getValorUmbral()));
+        return r;
+    }
+
+    private Map<String, UmbralAlerta> umbralesQueAplican(Equipo equipo, List<UmbralAlerta> activos) {
         Map<String, UmbralAlerta> elegido = new HashMap<>();
         Map<String, Integer> prioridad = new HashMap<>();
-        for (UmbralAlerta u : ingestaFacade.umbralesActivos()) {
+        for (UmbralAlerta u : activos) {
             String recurso = recurso(u.getTipoRecurso());
             int p = prioridadSiAplica(u, equipo);
             if (recurso == null || p < 0) {
@@ -580,6 +631,38 @@ public class IngestaBean {
         a.setFechaGeneracion(new Date());
         a.setEstado(ESTADO_ALERTA_ACTIVA);
         return a;
+    }
+
+    /** Capturas seguidas (contando la actual) que deben pasar el umbral: al menos 2. */
+    private static int capturasPersistencia() {
+        int intervalo = Math.max(1, intervaloTelemetriaSeg());
+        return Math.max(2, (int) Math.ceil(persistenciaUsoSeg() / (double) intervalo) + 1);
+    }
+
+    /**
+     * ¿Las capturas anteriores también pasaban el umbral? Tienen que ser todas las
+     * necesarias, seguidas (sin huecos de más de 2 intervalos) y por encima del umbral.
+     */
+    private static boolean sostenido(String recurso, double umbral, List<Informe> anteriores,
+            Double totalRam, Date actual) {
+        int necesarias = capturasPersistencia() - 1;
+        if (anteriores.size() < necesarias) {
+            return false;
+        }
+        long hueco = 2L * intervaloTelemetriaSeg() * 1000;
+        Date siguiente = actual;
+        for (int k = 0; k < necesarias; k++) {
+            Informe i = anteriores.get(k);
+            if (i.getFechaRegistro() == null || siguiente.getTime() - i.getFechaRegistro().getTime() > hueco) {
+                return false;   // el equipo dejó de reportar en medio: no es continuo
+            }
+            Double v = "CPU".equals(recurso) ? i.getPorcentajeUsoCpu() : porcentaje(i.getRamUsadaGb(), totalRam);
+            if (v == null || v < umbral) {
+                return false;
+            }
+            siguiente = i.getFechaRegistro();
+        }
+        return true;
     }
 
     private static Almacenamiento particionMasLlena(List<Almacenamiento> particiones) {

@@ -74,14 +74,14 @@
                     <h:panelGroup rendered="#{rendimientoCtrl.ultimo.conDatos}" layout="block" styleClass="medidores">
                         <div class="medidor">
                             <span class="etiqueta">CPU</span>
-                            <div class="uso #{rendimientoCtrl.claseUso(rendimientoCtrl.ultimo.cpu)}">
+                            <div class="uso #{rendimientoCtrl.semaforo(rendimientoCtrl.ultimo.cpu, rendimientoCtrl.ultimo.umbralCpu)}" title="#{rendimientoCtrl.textoUmbral(rendimientoCtrl.ultimo.umbralCpu)}">
                                 <span class="barra"><span class="relleno" style="width: #{rendimientoCtrl.ancho(rendimientoCtrl.ultimo.cpu)}%"></span></span>
                                 <span class="valor">#{rendimientoCtrl.porcentaje(rendimientoCtrl.ultimo.cpu)}</span>
                             </div>
                         </div>
                         <div class="medidor">
                             <span class="etiqueta">RAM</span>
-                            <div class="uso #{rendimientoCtrl.claseUso(rendimientoCtrl.ultimo.ram)}">
+                            <div class="uso #{rendimientoCtrl.semaforo(rendimientoCtrl.ultimo.ram, rendimientoCtrl.ultimo.umbralRam)}" title="#{rendimientoCtrl.textoUmbral(rendimientoCtrl.ultimo.umbralRam)}">
                                 <span class="barra"><span class="relleno" style="width: #{rendimientoCtrl.ancho(rendimientoCtrl.ultimo.ram)}%"></span></span>
                                 <span class="valor">#{rendimientoCtrl.porcentaje(rendimientoCtrl.ultimo.ram)}</span>
                             </div>
@@ -89,7 +89,7 @@
                         </div>
                         <div class="medidor">
                             <span class="etiqueta">Disco</span>
-                            <div class="uso #{rendimientoCtrl.claseUso(rendimientoCtrl.ultimo.disco)}">
+                            <div class="uso #{rendimientoCtrl.semaforo(rendimientoCtrl.ultimo.disco, rendimientoCtrl.ultimo.umbralDisco)}" title="#{rendimientoCtrl.textoUmbral(rendimientoCtrl.ultimo.umbralDisco)}">
                                 <span class="barra"><span class="relleno" style="width: #{rendimientoCtrl.ancho(rendimientoCtrl.ultimo.disco)}%"></span></span>
                                 <span class="valor">#{rendimientoCtrl.porcentaje(rendimientoCtrl.ultimo.disco)}</span>
                             </div>
@@ -150,7 +150,7 @@
                             <h:outputText value="#{a.puntoMontaje}" styleClass="mono"/>
                         </p:column>
                         <p:column headerText="Uso" width="170">
-                            <div class="uso #{rendimientoCtrl.claseUso(rendimientoCtrl.usoParticion(a))}">
+                            <div class="uso #{rendimientoCtrl.semaforo(rendimientoCtrl.usoParticion(a), rendimientoCtrl.ultimo.umbralDisco)}">
                                 <span class="barra"><span class="relleno" style="width: #{rendimientoCtrl.ancho(rendimientoCtrl.usoParticion(a))}%"></span></span>
                                 <span class="valor">#{rendimientoCtrl.porcentaje(rendimientoCtrl.usoParticion(a))}</span>
                             </div>
