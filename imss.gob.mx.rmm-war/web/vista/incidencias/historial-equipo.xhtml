@@ -26,6 +26,7 @@
 
     <ui:define name="estilos">
         <h:outputStylesheet library="css" name="comun/formularios.css"/>
+        <h:outputStylesheet library="css" name="comun/listados.css"/>
         <h:outputStylesheet library="css" name="incidencias/historial-equipo.css"/>
     </ui:define>
 
@@ -34,52 +35,45 @@
             <p:messages id="mensajes" severity="error" showSummary="true" showDetail="true"
                         globalOnly="true" closable="true"/>
 
-            <!-- Filtros -->
-            <section class="tarjeta">
-                <div class="filtros hist-filtros">
-                    <div class="campo">
-                        <p:outputLabel for="equipo" value="Equipo consultado"/>
+            <!-- Filtros (mismo panel que Inventario, Alertas e Incidencias) -->
+            <p:outputPanel id="panelFiltro" layout="block" styleClass="panel-filtro">
+                <span class="pestana-filtro"><i class="pi pi-filter"></i> Filtro</span>
+                <div class="campos-filtro">
+                    <p:outputLabel for="equipo" value="Equipo"/>
+                    <div class="hist-campo">
                         <p:autoComplete id="equipo" value="#{historialCtrl.hostname}"
                                         completeMethod="#{historialCtrl.completarEquipo}"
                                         minQueryLength="2" queryDelay="300" maxlength="63"
-                                        placeholder="Escribe hostname o IP" styleClass="mono"
+                                        placeholder="Hostname, IP o unidad" styleClass="mono"
                                         required="true" requiredMessage="Seleccione el equipo a consultar"/>
-                        <p:message id="msgEquipo" for="equipo"/>
+                        <p:message id="msgEquipo" for="equipo" display="text"/>
                     </div>
 
-                    <div class="campo">
-                        <p:outputLabel for="tipo" value="Tipo de evento"/>
-                        <p:selectOneMenu id="tipo" value="#{historialCtrl.tipo}">
-                            <f:selectItem itemLabel="Alertas e incidencias" itemValue="TODOS"/>
-                            <f:selectItem itemLabel="Sólo alertas" itemValue="ALERTAS"/>
-                            <f:selectItem itemLabel="Sólo incidencias" itemValue="INCIDENCIAS"/>
-                        </p:selectOneMenu>
-                        <p:message id="msgTipo" for="tipo"/>
-                    </div>
+                    <p:outputLabel for="tipo" value="Tipo de evento"/>
+                    <p:selectOneMenu id="tipo" value="#{historialCtrl.tipo}">
+                        <f:selectItem itemLabel="Alertas e incidencias" itemValue="TODOS"/>
+                        <f:selectItem itemLabel="Sólo alertas" itemValue="ALERTAS"/>
+                        <f:selectItem itemLabel="Sólo incidencias" itemValue="INCIDENCIAS"/>
+                    </p:selectOneMenu>
 
-                    <div class="campo">
-                        <p:outputLabel for="desde" value="Desde"/>
-                        <p:datePicker id="desde" value="#{historialCtrl.desde}" pattern="dd/MM/yyyy"
-                                      locale="es" showIcon="true" placeholder="dd/mm/aaaa"/>
-                        <p:message id="msgDesde" for="desde"/>
-                    </div>
+                    <p:outputLabel for="desde" value="Desde"/>
+                    <p:datePicker id="desde" value="#{historialCtrl.desde}" pattern="dd/MM/yyyy"
+                                  locale="es" showIcon="true" placeholder="dd/mm/aaaa"/>
 
-                    <div class="campo">
-                        <p:outputLabel for="hasta" value="Hasta"/>
-                        <p:datePicker id="hasta" value="#{historialCtrl.hasta}" pattern="dd/MM/yyyy"
-                                      locale="es" showIcon="true" placeholder="dd/mm/aaaa"/>
-                        <p:message id="msgHasta" for="hasta"/>
-                    </div>
-
-                    <div class="campo campo-boton">
-                        <p:commandButton id="consultar" value="Consultar" icon="pi pi-search"
-                                         action="#{historialCtrl.consultar}"
-                                         process="@form" update="@form"
-                                         styleClass="btn btn-primario"/>
-                    </div>
+                    <p:outputLabel for="hasta" value="Hasta"/>
+                    <p:datePicker id="hasta" value="#{historialCtrl.hasta}" pattern="dd/MM/yyyy"
+                                  locale="es" showIcon="true" placeholder="dd/mm/aaaa"/>
                 </div>
-                <p:defaultCommand target="consultar"/>
-            </section>
+                <div class="acciones-filtro">
+                    <p:commandButton id="consultar" value="Aplicar" action="#{historialCtrl.consultar}"
+                                     process="panelFiltro" update="panelFiltro panelResultado mensajes"
+                                     styleClass="btn btn-primario"/>
+                    <p:commandButton value="Restablecer" action="#{historialCtrl.limpiar}"
+                                     process="@this" update="panelFiltro panelResultado mensajes"
+                                     resetValues="true" styleClass="btn btn-contorno"/>
+                </div>
+                <p:defaultCommand target="consultar" scope="panelFiltro"/>
+            </p:outputPanel>
 
             <!-- Línea de tiempo -->
             <p:outputPanel id="panelResultado" layout="block">

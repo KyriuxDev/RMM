@@ -35,6 +35,16 @@
     <ui:define name="content">
         <h:form id="formIndicadores" styleClass="tablero">
 
+            <ui:include src="/plantillas/partes/indicadores-resumen.xhtml"/>
+
+            <!-- Ningún equipo reportando: casi siempre es que los agentes no están corriendo o no llegan al servidor -->
+            <h:panelGroup layout="block" styleClass="aviso-tablero"
+                          rendered="#{tableroCtrl.resumen.activos gt 0 and tableroCtrl.resumen.enLinea + tableroCtrl.resumen.conAlerta eq 0}">
+                <i class="pi pi-exclamation-triangle"></i>
+                <span>Ningún equipo está reportando en este momento. Revise que el agente esté en ejecución
+                    en los equipos y que puedan llegar al servidor.</span>
+            </h:panelGroup>
+
             <!-- Gráfica -->
             <section class="tarjeta tarjeta-tabla t-grafica">
                 <div class="tarjeta-encabezado">

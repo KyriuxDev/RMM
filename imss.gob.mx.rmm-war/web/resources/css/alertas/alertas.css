@@ -1,0 +1,152 @@
+/* Alertas (HU-3, HU-5, HU-15) y Administración → Correo y conectores.
+   Mismo estilo que el resto del RMM: tarjetas blancas, letra de 12-13 px,
+   pastillas rectas y botones compactos. Clases propias con prefijo al-. */
+
+/* ---------- Barra "N activas · Actualizado a las ..." ---------- */
+.barra-actualizacion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+}
+
+.al-contador {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--texto);
+}
+
+/* ---------- Severidad: pastillas rectas como las de estado ---------- */
+.al-sev {
+    display: inline-block;
+    min-width: 70px;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.al-sev-critica { background-color: #FDECEC; color: #A61B1B; border-color: #F3B8B8; }
+.al-sev-media { background-color: #FFF4E0; color: #A15C00; border-color: #F2CF8C; }
+.al-sev-info { background-color: #E6F1F9; color: #005A92; border-color: #B9D7EC; }
+
+/* ---------- Texto en las celdas ---------- */
+.al-titulo {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--texto);
+}
+
+.al-detalle {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: #768D99;
+}
+
+.al-informativo {
+    font-size: 12px;
+    font-style: italic;
+    color: #768D99;
+}
+
+/* ---------- Botones de la tabla (Atender / Escalar): compactos ---------- */
+.al-acciones {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.al-acciones .btn.ui-button {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+}
+
+/* ---------- Nota en la parte de arriba de una tarjeta con tabla ---------- */
+.tarjeta .al-nota {
+    margin: 0;
+    padding: 10px 16px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--texto-sec);
+    background-color: #F9FBFC;
+    border-bottom: 1px solid #DFE4E7;
+}
+
+/* ---------- Dos columnas: lista + formulario / técnicos + jefatura ---------- */
+.al-dos-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.vista-formulario .al-dos-col { max-width: none; }
+
+@media (max-width: 1100px) {
+    .al-dos-col { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Formulario "Nuevo umbral" ---------- */
+.al-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.al-form .campo label { font-size: 12px; }
+
+.al-form .ui-button { align-self: flex-start; }
+
+/* ---------- Correo y conectores: estado del servicio ---------- */
+.al-estado-correo {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid #DFE4E7;
+}
+
+.al-estado-correo p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--texto);
+}
+
+.al-estado-correo code {
+    padding: 1px 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    background-color: #F1F3F5;
+    border: 1px solid #DFE4E7;
+}
+
+.al-estado-correo .espacio { flex: 1; }
+
+.al-estado-correo .btn.ui-button {
+    height: 28px;
+    font-size: 12px;
+}
+
+.al-bloque {
+    padding: 14px 18px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--texto-sec);
+}
+
+.al-bloque h3 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--texto);
+    text-transform: uppercase;
+    letter-spacing: .03em;
+}

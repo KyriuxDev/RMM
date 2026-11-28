@@ -4,19 +4,25 @@
    Clases dinámicas de la línea de tiempo (HistorialEquipoController.claseNivel):
    punto-* y tipo-* con sufijo incidencia, critica, advertencia o info. */
 
-/* ---------- Filtros: equipo, tipo, desde, hasta y botón ---------- */
-.vista-formulario .filtros.hist-filtros {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+/* ---------- Filtros: usa panel-filtro / campos-filtro de listados.css ---------- */
+.campos-filtro .hist-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.campos-filtro .ui-autocomplete,
+.campos-filtro .ui-autocomplete-input,
+.campos-filtro .ui-datepicker { width: 100% !important; }
+
+/* El calendario queda pegado al campo, del mismo alto */
+.campos-filtro .ui-datepicker { display: inline-flex; }
+.campos-filtro .ui-datepicker .ui-inputfield { flex: 1; }
+.campos-filtro .ui-datepicker .ui-datepicker-trigger {
+    width: 28px;
+    height: 26px;
+    padding: 0;
 }
 
-.hist-filtros .campo .ui-autocomplete,
-.hist-filtros .campo .ui-autocomplete-input,
-.hist-filtros .campo .ui-datepicker,
-.hist-filtros .campo .ui-datepicker .ui-inputfield {
-    width: 100%;
-}
+.campos-filtro .hist-campo .ui-message { font-size: 11px; }
 
-.hist-filtros .campo-boton { justify-content: flex-end; }
+.panel-filtro + .tarjeta, #formHistorial\:panelResultado { margin-top: 0; }
 
 /* ---------- Cabecera del equipo consultado ---------- */
 .hist-cabecera {
@@ -171,7 +177,7 @@ span.hist-host { color: var(--texto); }
 
 /* ---------- Pantallas angostas ---------- */
 @media (max-width: 1000px) {
-    .vista-formulario .filtros.hist-filtros { grid-template-columns: 1fr; }
+    .campos-filtro { grid-template-columns: max-content minmax(0, 1fr); }
 
     .hist-cabecera { flex-direction: column; align-items: flex-start; }
 

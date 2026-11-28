@@ -1,6 +1,7 @@
 /*
  * HU-12: gráfica de equipos por unidad (barras horizontales apiladas al 100 %).
- * Cada barra es una unidad; los tramos son En línea / Con alerta / Sin conexión.
+ * Cada barra es una unidad; los tramos son En línea / Con alerta / Sin conexión,
+ * con el número de equipos dentro del tramo cuando cabe.
  *
  * Uso: <canvas id="x" data-datos="#{json}" data-enlace="url-del-inventario?unidad="></canvas>
  *      RMM.graficaUnidades('x');
@@ -12,10 +13,38 @@ window.RMM = window.RMM || {};
 (function () {
     // Colores de estado (validados para daltonismo; ver comentario en TableroController)
     var SERIES = [
-        {clave: 'enLinea', nombre: 'En línea', color: '#1F7A45', estado: 'ONLINE'},
-        {clave: 'conAlerta', nombre: 'Con alerta', color: '#E6A817', estado: 'ALERTA'},
-        {clave: 'sinConexion', nombre: 'Sin conexión', color: '#9AA6B2', estado: 'OFFLINE'}
+        {clave: 'enLinea', nombre: 'En línea', color: '#1F7A45', texto: '#FFFFFF', estado: 'ONLINE'},
+        {clave: 'conAlerta', nombre: 'Con alerta', color: '#E6A817', texto: '#1A2433', estado: 'ALERTA'},
+        {clave: 'sinConexion', nombre: 'Sin conexión', color: '#9AA6B2', texto: '#1A2433', estado: 'OFFLINE'}
     ];
+
+    // Número de equipos dentro de cada tramo, sólo si cabe (tramos de 22 px o más)
+    var cifras = {
+        id: 'cifrasEnTramos',
+        afterDatasetsDraw: function (chart) {
+            var ctx = chart.ctx;
+            ctx.save();
+            ctx.font = '600 11px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            chart.data.datasets.forEach(function (ds, i) {
+                var meta = chart.getDatasetMeta(i);
+                if (meta.hidden) {
+                    return;
+                }
+                meta.data.forEach(function (barra, k) {
+                    var n = ds.cuentas[k];
+                    var ancho = Math.abs(barra.x - barra.base);
+                    if (!n || ancho < 22) {
+                        return;
+                    }
+                    ctx.fillStyle = ds.colorTexto;
+                    ctx.fillText(String(n), barra.base + (barra.x - barra.base) / 2, barra.y);
+                });
+            });
+            ctx.restore();
+        }
+    };
     var graficas = {};
 
     RMM.graficaUnidades = function (idCanvas) {
@@ -41,6 +70,7 @@ window.RMM = window.RMM || {};
                 cuentas: d[s.clave],
                 estado: s.estado,
                 backgroundColor: s.color,
+                colorTexto: s.texto,
                 borderColor: '#FFFFFF',      // separación de 2 px entre tramos
                 borderWidth: {left: 0, right: 2, top: 0, bottom: 0},
                 borderSkipped: false,
@@ -51,6 +81,7 @@ window.RMM = window.RMM || {};
         graficas[idCanvas] = new Chart(canvas, {
             type: 'bar',
             data: {labels: d.labels, datasets: datasets},
+            plugins: [cifras],
             options: {
                 indexAxis: 'y',
                 maintainAspectRatio: false,
