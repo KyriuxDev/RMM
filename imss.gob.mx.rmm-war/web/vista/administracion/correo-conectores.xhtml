@@ -9,7 +9,7 @@
 
     <!-- Administración → Correo y conectores (HU-15).
          El servidor SMTP no se captura aquí: es el recurso JavaMail "mail/rmm" de GlassFish
-         (ver configurar-correo-glassfish.md). Esta pantalla muestra su estado, quién recibe
+         (ver el manual técnico). Esta pantalla muestra su estado, quién recibe
          las alertas críticas y manda un correo de prueba. -->
     <ui:param name="seccion" value="administracion"/>
     <ui:param name="subseccion" value="correo-conectores"/>
@@ -34,7 +34,7 @@
                     <p>
                         Sesión de correo de GlassFish: <code>#{correoCtrl.recursoJndi}</code>.
                         <h:outputText rendered="#{not correoCtrl.configurado}"
-                                      value=" No existe todavía: créela con los pasos de configurar-correo-glassfish.md."/>
+                                      value=" No existe todavía: créela en la consola de GlassFish (Resources → Jakarta Mail Sessions), como indica el manual técnico."/>
                     </p>
                     <span class="espacio"></span>
                     <p:commandButton value="Verificar" action="#{correoCtrl.recargar}" process="@this"

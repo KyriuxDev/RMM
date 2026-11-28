@@ -86,6 +86,17 @@ public class HistorialEquipoController implements Serializable {
         }
     }
 
+    /** Botón "Restablecer": limpia los filtros y el resultado. */
+    public void limpiar() {
+        id = null;
+        hostname = null;
+        tipo = IncidenciasBean.TIPO_TODOS;
+        desde = null;
+        hasta = null;
+        historial = null;
+        conPeriodo = false;
+    }
+
     /** Sugerencias del campo "Equipo consultado" (hostname, IP, MAC o unidad; incluye equipos dados de baja). */
     public List<String> completarEquipo(String consulta) {
         return incidenciasBean.sugerirEquipos(consulta);

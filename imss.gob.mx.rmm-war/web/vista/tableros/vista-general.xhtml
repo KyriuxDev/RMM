@@ -51,65 +51,7 @@
             </div>
 
             <!-- Indicadores -->
-            <p:outputPanel id="indicadores" layout="block" styleClass="indicadores">
-                <!-- Disponibilidad (tarjeta oscura) -->
-                <div class="tarjeta indicador oscuro">
-                    <div class="icono"><i class="pi pi-chart-line"></i></div>
-                    <div>
-                        <div class="cifra">#{tableroCtrl.resumen.disponibilidad}%</div>
-                        <div class="etiqueta">Disponibilidad</div>
-                        <div class="detalle">#{tableroCtrl.resumen.enLinea + tableroCtrl.resumen.conAlerta} de #{tableroCtrl.resumen.activos} equipos reportando</div>
-                    </div>
-                </div>
-
-                <h:link outcome="/vista/inventario/equipos" styleClass="tarjeta indicador">
-                    <div class="icono marino"><i class="pi pi-desktop"></i></div>
-                    <div>
-                        <div class="cifra">#{tableroCtrl.resumen.activos}</div>
-                        <div class="etiqueta">Equipos registrados</div>
-                        <div class="detalle">#{tableroCtrl.resumen.bajas} dados de baja</div>
-                    </div>
-                </h:link>
-
-                <h:link outcome="/vista/inventario/equipos" styleClass="tarjeta indicador">
-                    <f:param name="estado" value="ONLINE"/>
-                    <div class="icono verde"><i class="pi pi-check-circle"></i></div>
-                    <div>
-                        <div class="cifra">#{tableroCtrl.resumen.enLinea}</div>
-                        <div class="etiqueta">En línea</div>
-                        <div class="detalle">Reportando con normalidad</div>
-                    </div>
-                </h:link>
-
-                <h:link outcome="/vista/inventario/equipos" styleClass="tarjeta indicador">
-                    <f:param name="estado" value="OFFLINE"/>
-                    <div class="icono gris"><i class="pi pi-power-off"></i></div>
-                    <div>
-                        <div class="cifra">#{tableroCtrl.resumen.sinConexion}</div>
-                        <div class="etiqueta">Sin conexión</div>
-                        <div class="detalle">Su agente no ha reportado</div>
-                    </div>
-                </h:link>
-
-                <h:link outcome="/vista/inventario/equipos" styleClass="tarjeta indicador">
-                    <f:param name="estado" value="ALERTA"/>
-                    <div class="icono ambar"><i class="pi pi-exclamation-triangle"></i></div>
-                    <div>
-                        <div class="cifra">#{tableroCtrl.resumen.conAlerta}</div>
-                        <div class="etiqueta">Con alerta</div>
-                        <div class="detalle">#{tableroCtrl.resumen.alertasActivas} alertas sin atender</div>
-                    </div>
-                </h:link>
-
-                <div class="tarjeta indicador">
-                    <div class="icono rojo"><i class="pi pi-ticket"></i></div>
-                    <div>
-                        <div class="cifra">#{tableroCtrl.resumen.incidenciasAbiertas}</div>
-                        <div class="etiqueta">Incidencias abiertas</div>
-                        <div class="detalle">Abiertas o en proceso</div>
-                    </div>
-                </div>
-            </p:outputPanel>
+            <ui:include src="/plantillas/partes/indicadores-resumen.xhtml"/>
 
             <!-- HU-12: estado de los equipos por unidad (las 8 con más equipos) -->
             <p:outputPanel id="panelGrafica" layout="block" styleClass="tarjeta tarjeta-tabla t-grafica">

@@ -53,7 +53,7 @@ import modelo.Usuario;
  *     ADMINISTRAR), por su gravedad institucional.
  *   - "Escalar" manda a los usuarios activos con permiso ADMINISTRAR (jefatura).
  *   - El servidor SMTP NO está en el repo: es el recurso JavaMail "mail/rmm" de GlassFish
- *     (ver configurar-correo-glassfish.md).
+ *     (ver el manual técnico).
  *
  * @author jose
  */
@@ -306,7 +306,7 @@ public class NotificacionBean {
         if (!correoConfigurado()) {
             throw new Excepciones("correo.config",
                     "No existe el recurso de correo " + JNDI_CORREO + " en GlassFish. "
-                    + "Revise configurar-correo-glassfish.md.");
+                    + "Créelo como indica el manual técnico.");
         }
         try {
             enviarCorreo(u.getCorreo(), "[RMM] Correo de prueba",
