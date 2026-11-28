@@ -269,8 +269,16 @@ public class IncidenciasController implements Serializable {
     }
 
     public String getResponsableEquipo() {
-        return equipoSeleccionado == null || equipoSeleccionado.getIdUsuario() == null
-                ? "Sin responsable" : equipoSeleccionado.getIdUsuario().getNombre();
+        if (equipoSeleccionado == null) {
+            return "Sin responsable";
+        }
+        if (equipoSeleccionado.getIdUsuario() != null) {
+            return equipoSeleccionado.getIdUsuario().getNombre();
+        }
+        // Sin responsable propio: los encargados de su unidad
+        String unidad = catalogoBean.responsablesDeEquipo(equipoSeleccionado.getIdEquipo()).stream()
+                .map(Usuario::getNombre).collect(java.util.stream.Collectors.joining(", "));
+        return unidad.isEmpty() ? "Sin responsable" : unidad + " (encargados de la unidad)";
     }
 
     // Getters y setters

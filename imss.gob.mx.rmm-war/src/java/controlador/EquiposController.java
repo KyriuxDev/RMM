@@ -67,11 +67,14 @@ public class EquiposController implements Serializable {
     // Datos de la pantalla
     private List<UnidadHomologada> hospitales;
     private List<Equipo> todos;      // con texto y hospital, sin filtro de estado (para el resumen)
+    /** id de unidad → "Ana López, Juan Pérez" (encargados de Administración → Unidades). */
+    private java.util.Map<Short, String> encargados = new java.util.HashMap<>();
     private List<Equipo> equipos;    // lo que muestra la tabla
 
     @PostConstruct
     public void init() {
         hospitales = alcance.get().filtrarUnidades(catalogoBean.listarUnidadesHomologadas());
+        cargarEncargados();
         consultarInventario();
     }
 
@@ -422,5 +425,27 @@ public class EquiposController implements Serializable {
 
     public List<Equipo> getEquipos() {
         return equipos;
+    }
+
+    /** Encargados de cada unidad (una sola consulta al abrir la página). */
+    private void cargarEncargados() {
+        encargados = new java.util.HashMap<>();
+        for (modelo.UnidadHomologada u : catalogoBean.listarUnidadesConResponsables()) {
+            if (u.getResponsables() != null && !u.getResponsables().isEmpty()) {
+                encargados.put(u.getIdUnidadHomologada(), u.getResponsables().stream()
+                        .filter(modelo.Usuario::getEstaActivo)
+                        .map(modelo.Usuario::getNombre)
+                        .collect(Collectors.joining(", ")));
+            }
+        }
+    }
+
+    /**
+     * Columna "Responsable": el responsable propio del equipo; si no tiene, los
+     * encargados de su unidad (la vista los muestra en gris para distinguirlos).
+     */
+    public String encargadosUnidad(Equipo e) {
+        String r = encargados.get(logica_negocio.Alcance.unidadDe(e));
+        return r == null || r.isEmpty() ? null : r;
     }
 }
