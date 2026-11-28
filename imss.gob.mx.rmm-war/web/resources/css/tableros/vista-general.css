@@ -295,3 +295,6 @@
 
 /* Geomapa: fondo de OpenStreetMap en gris claro (sólo los mosaicos, no los círculos) */
 .mapa-contenedor .leaflet-tile-pane { filter: grayscale(0.85) brightness(1.06) contrast(0.92); }
+
+/* Geomapa: aviso de unidades sin coordenadas + enlace "Ubicar unidades" */
+.mapa-acciones { display: inline-flex; align-items: center; gap: 12px; }

@@ -36,6 +36,9 @@ public class MonitoreoController implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private MonitoreoBean monitoreoBean;
 
@@ -54,20 +57,20 @@ public class MonitoreoController implements Serializable {
 
     @PostConstruct
     public void init() {
-        hospitales = catalogoBean.listarUnidadesHomologadas();
+        hospitales = alcance.get().filtrarUnidades(catalogoBean.listarUnidadesHomologadas());
         consultar();
     }
 
     /** Consulta (también la llama el p:poll cada 30 s). */
     public void consultar() {
-        todos = monitoreoBean.estadoEquipos(texto, idUnidadHomologada);
+        todos = alcance.get().filtrar(monitoreoBean.estadoEquipos(texto, idUnidadHomologada), FilaMonitoreo::getEquipo);
         aplicarEstado();
         actualizado = new Date();
     }
 
     /** f:viewAction: monitoreo/estado-rendimiento.xhtml?estado=ALERTA o ?unidad=N */
     public void aplicarParametros() {
-        if (estado != null || idUnidadHomologada != null) {
+        if (estado != null || idUnidadHomologada != null || (texto != null && !texto.isBlank())) {
             consultar();
         }
     }

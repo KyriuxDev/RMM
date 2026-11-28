@@ -42,12 +42,12 @@
                   rendered="#{authCtrl.tienePermiso('GESTIONAR_INVENTARIO') and detalleCtrl.equipo.estaActivo}">
             <f:param name="id" value="#{detalleCtrl.id}"/>
         </p:button>
-        <!-- TODO (HU-7): cuando exista la vista de alta de incidencia, cambiar por
-             <p:button outcome="/vista/incidencias/..."> con f:param name="equipo" -->
-        <button type="button" class="btn btn-primario" disabled="disabled"
-                title="Disponible cuando esté lista la gestión de incidencias">
-            <i class="pi pi-plus"></i> Registrar incidencia
-        </button>
+        <!-- HU-7: abre Incidencias con el diálogo "Registrar incidencia" y este equipo ya elegido -->
+        <p:button value="Registrar incidencia" icon="pi pi-plus" outcome="/vista/incidencias/lista-incidencias"
+                  styleClass="btn btn-primario"
+                  rendered="#{authCtrl.tienePermiso('GESTIONAR_INCIDENCIAS') and detalleCtrl.equipo.estaActivo}">
+            <f:param name="equipo" value="#{detalleCtrl.equipo.hostname}"/>
+        </p:button>
     </ui:define>
 
     <ui:define name="content">
@@ -87,8 +87,10 @@
                                 <strong class="mono">#{detalleCtrl.equipo.direccionMac}</strong></div>
                             <div class="det-dato"><span class="det-etiqueta">Ubicación</span>
                                 <strong>#{detalleCtrl.ubicacion}</strong></div>
-                            <div class="det-dato"><span class="det-etiqueta">Responsable</span>
+                            <div class="det-dato"><span class="det-etiqueta">Responsable del equipo</span>
                                 <strong>#{detalleCtrl.responsable}</strong></div>
+                            <div class="det-dato"><span class="det-etiqueta">Responsables de la unidad</span>
+                                <strong>#{detalleCtrl.responsablesUnidad}</strong></div>
                             <div class="det-dato"><span class="det-etiqueta">Usuario en sesión</span>
                                 <strong class="mono">#{empty detalleCtrl.equipo.usuarioSesion ? '—' : detalleCtrl.equipo.usuarioSesion}</strong></div>
                         </div>

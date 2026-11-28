@@ -39,6 +39,22 @@ public class AlertasBean {
     @EJB
     private GestionAlertasFacade facade;
 
+    @EJB
+    private acceso_datos.AlertaFacade alertaFacade;
+
+    /** Alertas sin atender, para el contador de la campana del encabezado. */
+    public long contarActivas() {
+        return alertaFacade.contarActivas();
+    }
+
+    /** Alertas sin atender de las unidades del alcance. */
+    public long contarActivas(Alcance alcance) {
+        if (alcance.isTotal()) {
+            return contarActivas();
+        }
+        return alcance.isSinUnidades() ? 0 : alertaFacade.contarActivas(alcance.getUnidades());
+    }
+
     /**
      * @param tipo  null o vacío = todos; UsoAnomalo, Desconexion o RiesgoSeguridad
      * @param orden SEVERIDAD (crítica primero, luego la más reciente) o FECHA
@@ -115,6 +131,8 @@ public class AlertasBean {
         private final String unidad;
         /** Resumen del envío de correo (Enviado, Reintentando (2 de 3), Fallido...) o null si no hay. */
         private final String correo;
+        /** Unidad del equipo, para filtrar por alcance. */
+        private final Short idUnidad;
 
         FilaAlerta(Alerta a, String correo) {
             Equipo e = a.getIdEquipo();
@@ -129,6 +147,11 @@ public class AlertasBean {
             this.unidad = area == null || area.getIdUnidadHomologada() == null
                     ? "Sin área asignada" : area.getIdUnidadHomologada().getNombre();
             this.correo = correo;
+            this.idUnidad = Alcance.unidadDe(e);
+        }
+
+        public Short getIdUnidad() {
+            return idUnidad;
         }
 
         public Integer getIdAlerta() {

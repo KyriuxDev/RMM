@@ -28,7 +28,14 @@ public enum Permiso {
     VER_REPORTES("Reportes", "Generar y exportar reportes de disponibilidad, SLA e incidencias",
             "/vista/reportes/", "/vista/reportes/disponibilidad-sla.xhtml"),
     ADMINISTRAR("Administración", "Usuarios, roles y permisos, estructura y metas SLA",
-            "/vista/administracion/", "/vista/administracion/usuarios.xhtml");
+            "/vista/administracion/", "/vista/administracion/usuarios.xhtml"),
+    /**
+     * Alcance: sin este permiso, el usuario sólo ve los datos de las unidades que
+     * tiene a su cargo (Administración → Unidades) y, si no tiene ninguna, nada.
+     * No abre ninguna carpeta de vistas (carpeta y página de inicio en null).
+     */
+    VER_TODAS_UNIDADES("Todas las unidades", "Ver los datos de todo el OOAD, no sólo de las unidades a su cargo",
+            null, null);
 
     private final String modulo;
     private final String descripcion;
@@ -82,7 +89,7 @@ public enum Permiso {
             return null;
         }
         for (Permiso p : values()) {
-            if (ruta.startsWith(p.carpeta)) {
+            if (p.carpeta != null && ruta.startsWith(p.carpeta)) {
                 return p;
             }
         }

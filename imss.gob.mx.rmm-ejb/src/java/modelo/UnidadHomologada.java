@@ -11,6 +11,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.NamedQueries;
 import jakarta.persistence.NamedQuery;
@@ -63,6 +66,17 @@ public class UnidadHomologada implements Serializable {
     private Double latitud;
     @Column(name = "longitud")
     private Double longitud;
+    /**
+     * Responsables de la unidad (auxiliares, supervisores, jefe). Tabla intermedia
+     * unidad_responsable (bd/unidad_responsable.sql). Reciben el correo de alertas
+     * críticas y se proponen como técnico al registrar incidencias.
+     */
+    @ManyToMany
+    @JoinTable(name = "unidad_responsable",
+            joinColumns = @JoinColumn(name = "id_unidad_homologada", referencedColumnName = "id_unidad_homologada"),
+            inverseJoinColumns = @JoinColumn(name = "id_usuario", referencedColumnName = "id_usuario"))
+    @OrderBy("nombre")
+    private List<Usuario> responsables;
 
     public UnidadHomologada() {
     }
@@ -90,6 +104,15 @@ public class UnidadHomologada implements Serializable {
 
     public void setLatitud(Double latitud) {
         this.latitud = latitud;
+    }
+
+    @XmlTransient
+    public List<Usuario> getResponsables() {
+        return responsables;
+    }
+
+    public void setResponsables(List<Usuario> responsables) {
+        this.responsables = responsables;
     }
 
     public Double getLongitud() {

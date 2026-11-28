@@ -208,6 +208,12 @@ public class IncidenciasBean {
         return e != null && e.getEstaActivo() ? e : null;
     }
 
+    /** Equipo por hostname, activo o dado de baja (null si no existe). */
+    public Equipo buscarEquipoPorHostname(String hostname) {
+        String h = InventarioBean.normalizarHostname(hostname);
+        return h == null ? null : equipoFacade.buscarPorHostname(h);
+    }
+
     /** Hostnames de equipos activos que coinciden con lo escrito (hostname, IP, MAC o unidad). */
     public List<String> sugerirHostnames(String texto) {
         String t = Validacion.limpiar(texto);

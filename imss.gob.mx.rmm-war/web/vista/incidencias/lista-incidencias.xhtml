@@ -12,6 +12,14 @@
          listado (filtros: texto, estado, prioridad y origen). El botón "Registrar
          incidencia" abre el diálogo de HU-7 (equipo, descripción, prioridad y técnico);
          al guardar, la nueva incidencia aparece en la tabla. -->
+    <ui:define name="metadata">
+        <f:metadata>
+            <!-- Desde la ficha del equipo: lista-incidencias.xhtml?equipo=HOSTNAME abre el diálogo con ese equipo -->
+            <f:viewParam name="equipo" value="#{incidenciasCtrl.equipoParam}"/>
+            <f:viewAction action="#{incidenciasCtrl.prepararDesdeEquipo}"/>
+        </f:metadata>
+    </ui:define>
+
     <ui:param name="seccion" value="incidencias"/>
     <ui:param name="subseccion" value="lista-incidencias"/>
     <ui:param name="migaSeccion" value="Incidencias"/>
@@ -146,9 +154,9 @@
                                         placeholder="Escribe hostname o IP" styleClass="mono"
                                         required="true" requiredMessage="Seleccione el equipo afectado">
                             <p:ajax event="itemSelect" process="@this"
-                                    listener="#{incidenciasCtrl.seleccionarEquipo}" update="detalleEquipo"/>
+                                    listener="#{incidenciasCtrl.seleccionarEquipo}" update="detalleEquipo tecnico ayudaTecnico"/>
                             <p:ajax event="change" process="@this"
-                                    listener="#{incidenciasCtrl.seleccionarEquipo}" update="detalleEquipo"/>
+                                    listener="#{incidenciasCtrl.seleccionarEquipo}" update="detalleEquipo tecnico ayudaTecnico"/>
                         </p:autoComplete>
                         <h:panelGroup id="detalleEquipo" layout="block">
                             <h:panelGroup rendered="#{incidenciasCtrl.equipoElegido}">
@@ -182,7 +190,8 @@
                         <p:message id="msgPrioridad" for="prioridad"/>
                     </div>
 
-                    <!-- Asignar a técnico (por defecto, quien registra) -->
+                    <!-- Asignar a técnico (por defecto, el responsable de la unidad del equipo con menos pendientes;
+                         si la unidad no tiene responsables, quien registra) -->
                     <div class="campo">
                         <p:outputLabel for="tecnico" value="Asignar a técnico *"/>
                         <p:selectOneMenu id="tecnico" value="#{incidenciasCtrl.idTecnico}"
@@ -192,6 +201,10 @@
                             <f:selectItems value="#{incidenciasCtrl.tecnicos}" var="u"
                                            itemValue="#{u.idUsuario}" itemLabel="#{incidenciasCtrl.etiquetaTecnico(u)}"/>
                         </p:selectOneMenu>
+                        <h:panelGroup id="ayudaTecnico">
+                            <h:outputText value="Propuesto: #{incidenciasCtrl.tecnicoPropuesto}, responsable de la unidad del equipo."
+                                          styleClass="ayuda tenue" rendered="#{not empty incidenciasCtrl.tecnicoPropuesto}"/>
+                        </h:panelGroup>
                         <p:message id="msgTecnico" for="tecnico"/>
                     </div>
 
@@ -208,5 +221,10 @@
                 </p:outputPanel>
             </h:form>
         </p:dialog>
+
+        <!-- Llegó desde la ficha del equipo: abrir el diálogo al cargar -->
+        <h:outputScript rendered="#{incidenciasCtrl.abrirDialogo}">
+            $(function () { PF('dlgIncidencia').show(); });
+        </h:outputScript>
     </ui:define>
 </ui:composition>

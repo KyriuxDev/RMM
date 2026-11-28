@@ -16,6 +16,7 @@
             <!-- estado-rendimiento.xhtml?estado=ALERTA o ?unidad=N -->
             <f:viewParam name="estado" value="#{monitoreoCtrl.estado}"/>
             <f:viewParam name="unidad" value="#{monitoreoCtrl.idUnidadHomologada}"/>
+            <f:viewParam name="q" value="#{monitoreoCtrl.texto}"/>
             <f:viewAction action="#{monitoreoCtrl.aplicarParametros}"/>
         </f:metadata>
     </ui:define>

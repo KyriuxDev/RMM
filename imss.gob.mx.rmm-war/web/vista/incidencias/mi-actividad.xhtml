@@ -82,6 +82,41 @@
                 No tienes incidencias pendientes
             </h:panelGroup>
 
+            <!-- Unidades a mi cargo (Administración → Unidades): sólo si el usuario es responsable de alguna -->
+            <h:panelGroup layout="block" styleClass="tarjeta tarjeta-tabla act-unidades" rendered="#{miActividadCtrl.hayUnidades}">
+                <div class="tarjeta-titulo">
+                    <h2>Unidades a mi cargo</h2>
+                    <span class="tenue">Te llegan por correo sus alertas críticas</span>
+                </div>
+                <p:dataTable value="#{miActividadCtrl.unidades}" var="un" styleClass="tabla-lista">
+                    <p:column headerText="Unidad" sortBy="#{un.nombre}">
+                        <h:link outcome="/vista/inventario/equipos" value="#{un.nombre}" styleClass="enlace">
+                            <f:param name="unidad" value="#{un.idUnidadHomologada}"/>
+                        </h:link>
+                    </p:column>
+                    <p:column headerText="Equipos" width="90" styleClass="col-numero" sortBy="#{un.total}">
+                        <strong>#{un.total}</strong>
+                    </p:column>
+                    <p:column headerText="En línea" width="90" styleClass="col-numero">
+                        <h:outputText value="#{un.enLinea}" styleClass="#{un.enLinea gt 0 ? 'cifra-verde' : 'tenue'}"/>
+                    </p:column>
+                    <p:column headerText="Con alerta" width="95" styleClass="col-numero">
+                        <h:outputText value="#{un.conAlerta}" styleClass="#{un.conAlerta gt 0 ? 'cifra-ambar' : 'tenue'}"/>
+                    </p:column>
+                    <p:column headerText="Sin conexión" width="110" styleClass="col-numero">
+                        <h:outputText value="#{un.sinConexion}" styleClass="#{un.sinConexion gt 0 ? '' : 'tenue'}"/>
+                    </p:column>
+                    <p:column headerText="Disponibilidad" width="190">
+                        <h:panelGroup styleClass="barra-disponibilidad" rendered="#{un.total gt 0}">
+                            <span class="barra"><span class="relleno #{miActividadCtrl.claseDisponibilidad(un.disponibilidad)}"
+                                                      style="width: #{un.disponibilidad}%"></span></span>
+                            <span class="valor">#{un.disponibilidad}%</span>
+                        </h:panelGroup>
+                        <h:outputText value="Sin equipos" styleClass="tenue" rendered="#{un.total eq 0}"/>
+                    </p:column>
+                </p:dataTable>
+            </h:panelGroup>
+
             <!-- HU-14: equipos asignados (el usuario es su responsable) -->
             <section class="tarjeta tarjeta-tabla act-equipos">
                 <div class="tarjeta-titulo">

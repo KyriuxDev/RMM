@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import logica_negocio.IncidenciasBean;
 import logica_negocio.IncidenciasBean.EquipoAsignado;
+import logica_negocio.TablerosBean;
+import logica_negocio.TablerosBean.FilaUnidad;
 import modelo.Area;
 import modelo.Equipo;
 import modelo.Incidencia;
@@ -48,11 +50,15 @@ public class MiActividadController implements Serializable {
     @EJB
     private IncidenciasBean incidenciasBean;
 
+    @EJB
+    private TablerosBean tablerosBean;
+
     @Inject
     private AuthController authCtrl;
 
     private List<Incidencia> incidencias = Collections.emptyList();
     private List<EquipoAsignado> equipos = Collections.emptyList();
+    private List<FilaUnidad> unidades = Collections.emptyList();
 
     @PostConstruct
     public void init() {
@@ -71,6 +77,11 @@ public class MiActividadController implements Serializable {
             equipos = incidenciasBean.misEquipos(idUsuario());
         } catch (Excepciones e) {
             equipos = Collections.emptyList();
+        }
+        try {
+            unidades = tablerosBean.unidadesACargo(idUsuario());
+        } catch (RuntimeException e) {
+            unidades = Collections.emptyList();
         }
     }
 
@@ -209,5 +220,19 @@ public class MiActividadController implements Serializable {
     private static boolean esEnProceso(Incidencia i) {
         return i.getEstado() != null
                 && i.getEstado().replace(" ", "").replace("_", "").equalsIgnoreCase("EnProceso");
+    }
+
+    /** Unidades de las que el usuario es responsable (Administración → Unidades). */
+    public List<FilaUnidad> getUnidades() {
+        return unidades;
+    }
+
+    public boolean isHayUnidades() {
+        return !unidades.isEmpty();
+    }
+
+    /** Mismos cortes que la barra de disponibilidad de Tableros. */
+    public String claseDisponibilidad(long porcentaje) {
+        return porcentaje >= 90 ? "buena" : porcentaje >= 70 ? "regular" : "mala";
     }
 }

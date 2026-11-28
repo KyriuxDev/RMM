@@ -57,11 +57,13 @@
                 <section class="tarjeta tarjeta-tabla t-mapa">
                     <div class="tarjeta-encabezado">
                         <h2>Geomapa</h2>
-                        <p:outputPanel id="panelMapa">
+                        <p:outputPanel id="panelMapa" styleClass="mapa-acciones">
                             <span class="tenue">
                                 <h:outputText value="#{tableroCtrl.unidadesSinCoordenadas} unidad(es) con equipos sin coordenadas"
                                               rendered="#{tableroCtrl.unidadesSinCoordenadas gt 0}"/>
                             </span>
+                            <h:link outcome="/vista/administracion/unidades" value="Ubicar unidades"
+                                    rendered="#{authCtrl.tienePermiso('ADMINISTRAR')}"/>
                             <div id="datosMapa" style="display:none"
                                  data-unidades="#{tableroCtrl.mapaUnidadesJson}"
                                  data-enlace="#{request.contextPath}/faces/vista/inventario/equipos.xhtml?unidad="></div>
