@@ -1,0 +1,206 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:p="primefaces"
+                template="/plantillas/plantillaPrincipal.xhtml">
+
+    <!-- Administración → Unidades
+         Por cada unidad homologada:
+           - Ubicación (latitud y longitud) para el Geomapa de Tableros → Vista general.
+             El punto se escribe o se elige con clic en el mapa (también se arrastra el marcador).
+           - Responsables (varios): reciben el correo de alertas críticas (HU-15), se proponen
+             como técnico al registrar incidencias (HU-7) y la ven en Mi actividad (HU-14). -->
+
+    <ui:param name="seccion" value="administracion"/>
+    <ui:param name="subseccion" value="unidades"/>
+    <ui:param name="migaSeccion" value="Administración"/>
+    <ui:param name="migaPagina" value="Unidades"/>
+    <ui:param name="titulo" value="Unidades"/>
+
+    <ui:define name="estilos">
+        <h:outputStylesheet library="css" name="comun/formularios.css"/>
+        <h:outputStylesheet library="css" name="administracion/ubicacion-unidades.css"/>
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <h:outputScript library="js" name="administracion/ubicacion-unidades.js"/>
+    </ui:define>
+
+    <ui:define name="content">
+        <h:form id="formUbicacion" styleClass="vista-formulario">
+            <p:messages id="mensajes" showSummary="true" showDetail="true" globalOnly="true" closable="true"/>
+
+            <section class="tarjeta">
+                <div class="tarjeta-titulo">
+                    <h2>Datos de la unidad</h2>
+                    <span class="tenue">Elija la unidad, sus responsables y dé clic en el mapa donde está</span>
+                </div>
+
+                <div class="ubicacion-cuerpo">
+                    <p:outputPanel id="panelUbicar" layout="block" styleClass="ubicacion-campos">
+                        <div class="campo">
+                            <p:outputLabel for="unidad" value="Unidad"/>
+                            <p:selectOneMenu id="unidad" value="#{unidadesCtrl.idUnidadHomologada}"
+                                             filter="true" filterMatchMode="contains"
+                                             required="true" requiredMessage="Seleccione la unidad">
+                                <f:selectItem itemLabel="Seleccione..." itemValue="#{null}" noSelectionOption="true"/>
+                                <f:selectItems value="#{unidadesCtrl.unidades}" var="u"
+                                               itemValue="#{u.idUnidadHomologada}"
+                                               itemLabel="#{u.nombre}#{unidadesCtrl.tieneUbicacion(u) ? '' : '  (sin ubicación)'}"/>
+                                <p:ajax event="change" listener="#{unidadesCtrl.cambiarUnidad}" process="@this"
+                                        update="panelUbicar datosMapa" oncomplete="RMM.ubicacionSincronizar()"/>
+                            </p:selectOneMenu>
+                            <p:message for="unidad"/>
+                        </div>
+
+                        <div class="campo">
+                            <p:outputLabel for="responsables" value="Responsables"/>
+                            <p:selectCheckboxMenu id="responsables" value="#{unidadesCtrl.idsResponsables}"
+                                                  converter="jakarta.faces.Integer"
+                                                  multiple="true" filter="true" filterMatchMode="contains"
+                                                  emptyLabel="Sin responsables" updateLabel="true"
+                                                  disabled="#{empty unidadesCtrl.idUnidadHomologada}">
+                                <f:selectItems value="#{unidadesCtrl.usuarios}" var="us"
+                                               itemValue="#{us.idUsuario}" itemLabel="#{unidadesCtrl.etiquetaUsuario(us)}"/>
+                            </p:selectCheckboxMenu>
+                            <span class="ayuda tenue">Reciben por correo las alertas críticas de la unidad y se proponen
+                                como técnico al registrar incidencias.</span>
+                            <p:message for="responsables"/>
+                        </div>
+
+                        <div class="coordenadas">
+                            <div class="campo">
+                                <p:outputLabel for="latitud" value="Latitud"/>
+                                <p:inputNumber id="latitud" widgetVar="wLatitud" value="#{unidadesCtrl.latitud}"
+                                               decimalPlaces="6" decimalSeparator="." thousandSeparator=""
+                                               minValue="-90" maxValue="90" emptyValue="empty"
+                                               placeholder="Ej. 17.061111"
+                                               validatorMessage="La latitud debe estar entre 15.5 y 18.8 (estado de Oaxaca)."
+                                               onkeyup="RMM.ubicacionCampos()" onchange="RMM.ubicacionCampos()">
+                                    <f:validateDoubleRange minimum="#{unidadesCtrl.latMin}" maximum="#{unidadesCtrl.latMax}"/>
+                                </p:inputNumber>
+                                <p:message for="latitud"/>
+                            </div>
+                            <div class="campo">
+                                <p:outputLabel for="longitud" value="Longitud"/>
+                                <p:inputNumber id="longitud" widgetVar="wLongitud" value="#{unidadesCtrl.longitud}"
+                                               decimalPlaces="6" decimalSeparator="." thousandSeparator=""
+                                               minValue="-180" maxValue="180" emptyValue="empty"
+                                               placeholder="Ej. -96.726389"
+                                               validatorMessage="La longitud debe estar entre -98.7 y -93.7 (estado de Oaxaca; lleva signo menos)."
+                                               onkeyup="RMM.ubicacionCampos()" onchange="RMM.ubicacionCampos()">
+                                    <f:validateDoubleRange minimum="#{unidadesCtrl.lngMin}" maximum="#{unidadesCtrl.lngMax}"/>
+                                </p:inputNumber>
+                                <p:message for="longitud"/>
+                            </div>
+                        </div>
+                        <span class="ayuda tenue">Tip: en Google Maps, clic derecho sobre el lugar → copiar las coordenadas
+                            (la primera cifra es la latitud y la segunda la longitud).</span>
+
+                        <div class="acciones">
+                            <p:commandButton value="Guardar" icon="pi pi-check"
+                                             action="#{unidadesCtrl.guardar}"
+                                             process="panelUbicar" update="panelUbicar mensajes tablaUnidades datosMapa"
+                                             oncomplete="RMM.ubicacionSincronizar()"
+                                             styleClass="btn btn-primario"/>
+                            <p:commandButton value="Limpiar" icon="pi pi-times"
+                                             action="#{unidadesCtrl.limpiar}"
+                                             process="@this" update="panelUbicar datosMapa" resetValues="true"
+                                             oncomplete="RMM.ubicacionSincronizar()"
+                                             styleClass="btn btn-secundario"/>
+                            <p:commandButton value="Quitar del mapa" icon="pi pi-map-marker"
+                                             action="#{unidadesCtrl.quitar}"
+                                             process="@this unidad" update="panelUbicar mensajes tablaUnidades datosMapa"
+                                             oncomplete="RMM.ubicacionSincronizar()"
+                                             rendered="#{unidadesCtrl.seleccionadaConUbicacion}"
+                                             styleClass="btn btn-contorno">
+                                <p:confirm header="Quitar ubicación"
+                                           message="La unidad dejará de aparecer en el Geomapa. ¿Continuar?"
+                                           icon="pi pi-exclamation-triangle"/>
+                            </p:commandButton>
+                        </div>
+                    </p:outputPanel>
+
+                    <div class="ubicacion-mapa">
+                        <p:outputPanel id="datosMapa">
+                            <div id="datosUbicacion" style="display:none"
+                                 data-unidades="#{unidadesCtrl.unidadesJson}"
+                                 data-seleccionada="#{unidadesCtrl.idUnidadHomologada}"></div>
+                            <h:panelGroup styleClass="aviso-mapa" rendered="#{empty unidadesCtrl.idUnidadHomologada}">
+                                Primero elija la unidad
+                            </h:panelGroup>
+                        </p:outputPanel>
+                        <div id="mapaUbicacion"></div>
+                        <script>RMM.ubicacionIniciar('mapaUbicacion');</script>
+                    </div>
+                </div>
+            </section>
+
+            <section class="tarjeta">
+                <div class="tarjeta-titulo">
+                    <h2>Unidades</h2>
+                    <span class="tenue">#{unidadesCtrl.sinUbicacion} sin ubicación · #{unidadesCtrl.sinResponsable} sin responsables</span>
+                    <span class="filtros-tabla">
+                        <p:selectBooleanCheckbox value="#{unidadesCtrl.soloSinUbicacion}" itemLabel="Sólo sin ubicación">
+                            <p:ajax process="@this" update="tablaUnidades"/>
+                        </p:selectBooleanCheckbox>
+                        <p:selectBooleanCheckbox value="#{unidadesCtrl.soloSinResponsable}" itemLabel="Sólo sin responsables">
+                            <p:ajax process="@this" update="tablaUnidades"/>
+                        </p:selectBooleanCheckbox>
+                    </span>
+                </div>
+
+                <p:dataTable id="tablaUnidades" value="#{unidadesCtrl.unidadesTabla}" var="u" styleClass="tabla-lista"
+                             rows="15" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                             currentPageReportTemplate="Mostrando {startRecord} a {endRecord} de {totalRecords} encontrados"
+                             paginatorTemplate="{FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {CurrentPageReport}">
+                    <f:facet name="emptyMessage">
+                        <div class="sin-datos"><i class="pi pi-check-circle"></i>Ninguna unidad cumple el filtro</div>
+                    </f:facet>
+                    <p:column headerText="Unidad" sortBy="#{u.nombre}">
+                        <h:outputText value="#{u.nombre}"/>
+                    </p:column>
+                    <p:column headerText="Tipo" width="150" sortBy="#{unidadesCtrl.tipo(u)}">
+                        <h:outputText value="#{unidadesCtrl.tipo(u)}" styleClass="tenue"/>
+                    </p:column>
+                    <p:column headerText="Responsables">
+                        <ui:repeat value="#{u.responsables}" var="r" varStatus="st">
+                            <h:outputText value="#{r.nombre}#{st.last ? '' : ', '}" styleClass="#{r.estaActivo ? '' : 'tenue'}"/>
+                        </ui:repeat>
+                        <h:outputText value="Sin responsables" styleClass="etiqueta-ubicacion sin"
+                                      rendered="#{not unidadesCtrl.tieneResponsables(u)}"/>
+                    </p:column>
+                    <p:column headerText="Coordenadas" width="200">
+                        <h:outputText value="#{u.latitud}, #{u.longitud}" styleClass="mono coordenada"
+                                      rendered="#{unidadesCtrl.tieneUbicacion(u)}"/>
+                        <h:outputText value="—" styleClass="tenue" rendered="#{not unidadesCtrl.tieneUbicacion(u)}"/>
+                    </p:column>
+                    <p:column headerText="En el mapa" width="130">
+                        <h:panelGroup styleClass="etiqueta-ubicacion con" rendered="#{unidadesCtrl.tieneUbicacion(u)}">
+                            <i class="pi pi-map-marker"></i>Sí
+                        </h:panelGroup>
+                        <h:panelGroup styleClass="etiqueta-ubicacion sin" rendered="#{not unidadesCtrl.tieneUbicacion(u)}">
+                            <i class="pi pi-exclamation-circle"></i>Sin ubicación
+                        </h:panelGroup>
+                    </p:column>
+                    <p:column headerText="Acciones" width="115">
+                        <p:commandButton value="Editar" icon="pi pi-pencil"
+                                         action="#{unidadesCtrl.seleccionar(u)}"
+                                         process="@this" update="formUbicacion:panelUbicar formUbicacion:datosMapa"
+                                         resetValues="true"
+                                         oncomplete="RMM.ubicacionSincronizar(); window.scrollTo({top: 0, behavior: 'smooth'})"
+                                         styleClass="btn btn-contorno"/>
+                    </p:column>
+                </p:dataTable>
+            </section>
+
+            <p:confirmDialog global="true" showEffect="fade" hideEffect="fade" responsive="true" width="380">
+                <p:commandButton value="Cancelar" type="button" styleClass="ui-confirmdialog-no btn btn-contorno"/>
+                <p:commandButton value="Quitar" type="button" styleClass="ui-confirmdialog-yes btn btn-primario"/>
+            </p:confirmDialog>
+        </h:form>
+    </ui:define>
+
+</ui:composition>

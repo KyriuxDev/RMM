@@ -45,10 +45,10 @@ import modelo.Usuario;
  *     solo corre si la alerta sí se guardó y un error de correo no deshace la ingesta.
  *   - El envío es asíncrono para no frenar al agente. Cada destinatario queda en
  *     la tabla notificacion; si falla, se reintenta hasta MAX_INTENTOS veces.
- *   - Alerta crítica (HU-15): al personal técnico responsable de la unidad afectada:
- *     usuarios con permiso GESTIONAR_ALERTAS que son responsables de algún equipo de
- *     esa unidad (o del propio equipo). Si la unidad no tiene ninguno, a todos los
- *     que tienen permiso GESTIONAR_ALERTAS, para que nadie se quede sin aviso.
+ *   - Alerta crítica (HU-15): SÓLO a los encargados de la unidad del equipo
+ *     (Administración → Unidades, tabla unidad_responsable) que tienen correo.
+ *     Si la unidad no tiene encargados no se manda correo (queda en el log y la
+ *     pantalla Correo y conectores marca esas unidades).
  *   - Riesgo de seguridad (HU-4), crítico o no: también a la jefatura (permiso
  *     ADMINISTRAR), por su gravedad institucional.
  *   - "Escalar" manda a los usuarios activos con permiso ADMINISTRAR (jefatura).
@@ -77,6 +77,9 @@ public class NotificacionBean {
 
     @EJB
     private UsuarioFacade usuarioFacade;
+
+    @EJB
+    private CatalogoUnidadesBean catalogoBean;
 
     @Resource
     private SessionContext contexto;
@@ -127,25 +130,25 @@ public class NotificacionBean {
     }
 
     /**
-     * HU-15: técnicos (permiso GESTIONAR_ALERTAS, con correo) responsables de la
-     * unidad del equipo. Si no hay, todos los que tienen permiso GESTIONAR_ALERTAS.
+     * HU-15: a quién le llega el correo de una alerta crítica del equipo: sólo a los
+     * encargados activos de su unidad que tienen correo (cualquier rol: el jefe los
+     * eligió a propósito). Vacío si el equipo no tiene unidad o la unidad no tiene encargados.
      */
     public List<Usuario> tecnicosDeUnidad(Integer idEquipo) {
-        String permiso = Permiso.GESTIONAR_ALERTAS.name();
         List<Usuario> r = new ArrayList<>();
-        if (idEquipo != null) {
-            for (Usuario u : facade.responsablesDeUnidad(idEquipo)) {
-                if (tienePermisoYCorreo(u, permiso)) {
-                    r.add(u);
-                }
+        if (idEquipo == null) {
+            return r;
+        }
+        for (Usuario u : catalogoBean.responsablesDeEquipo(idEquipo)) {
+            if (u.getCorreo() != null && !u.getCorreo().isBlank()) {
+                r.add(u);
             }
         }
-        return r.isEmpty() ? destinatarios(permiso) : r;
-    }
-
-    private static boolean tienePermisoYCorreo(Usuario u, String permiso) {
-        return u.getIdRol() != null && u.getIdRol().obtenerPermisos().contains(permiso)
-                && u.getCorreo() != null && !u.getCorreo().isBlank();
+        if (r.isEmpty()) {
+            LOG.log(Level.WARNING, "El equipo {0} no tiene encargados de unidad con correo: la alerta crítica no se manda por correo",
+                    idEquipo);
+        }
+        return r;
     }
 
     /** "Escalar" (Alertas activas): correo a la jefatura. Regresa a cuántas personas se les avisará. */
@@ -402,6 +405,8 @@ public class NotificacionBean {
         private final String hostname;
         private final String destinatarios;
         private final String estado;
+        /** Unidad del equipo de la alerta, para filtrar por alcance. */
+        private final Short idUnidad;
 
         FilaNotificacion(Date fecha, Alerta a, String destinatarios, String estado) {
             this.fecha = fecha;
@@ -410,6 +415,11 @@ public class NotificacionBean {
             this.hostname = a.getIdEquipo() == null ? "—" : a.getIdEquipo().getHostname();
             this.destinatarios = destinatarios;
             this.estado = estado;
+            this.idUnidad = Alcance.unidadDe(a.getIdEquipo());
+        }
+
+        public Short getIdUnidad() {
+            return idUnidad;
         }
 
         public Date getFecha() {

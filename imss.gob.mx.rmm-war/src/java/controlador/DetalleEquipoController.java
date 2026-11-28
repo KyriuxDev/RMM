@@ -43,11 +43,20 @@ public class DetalleEquipoController implements Serializable {
 
     static final String LISTA = "/vista/inventario/equipos.xhtml?faces-redirect=true";
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private MonitoreoBean monitoreoBean;
 
     @EJB
     private DetalleEquipoBean detalleBean;
+
+    @EJB
+    private logica_negocio.CatalogoUnidadesBean catalogoBean;
+
+    /** "Ana López, Juan Pérez" (Administración → Unidades). */
+    private String responsablesUnidad;
 
     /** f:viewParam id */
     private Integer id;
@@ -69,7 +78,14 @@ public class DetalleEquipoController implements Serializable {
                     FacesMessage.SEVERITY_ERROR, "No se encontró el equipo", "Elija un equipo de la lista."));
             return LISTA;
         }
+        String denegado = alcance.exigir(equipo);   // equipo de una unidad que no está a su cargo
+        if (denegado != null) {
+            return denegado;
+        }
         actualizar();
+        responsablesUnidad = catalogoBean.responsablesDeEquipo(equipo.getIdEquipo()).stream()
+                .map(modelo.Usuario::getNombre)
+                .collect(java.util.stream.Collectors.joining(", "));
         software = detalleBean.software(equipo);
         perifericos = detalleBean.perifericos(equipo);
         actualizarHistorial();
@@ -117,6 +133,10 @@ public class DetalleEquipoController implements Serializable {
 
     public String getResponsable() {
         return equipo == null || equipo.getIdUsuario() == null ? "Sin responsable" : equipo.getIdUsuario().getNombre();
+    }
+
+    public String getResponsablesUnidad() {
+        return responsablesUnidad == null || responsablesUnidad.isEmpty() ? "Sin asignar" : responsablesUnidad;
     }
 
     public String getSistema() {

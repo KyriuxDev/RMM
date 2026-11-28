@@ -33,6 +33,12 @@
                 <ui:include src="/plantillas/partes/encabezado.xhtml"/>
 
                 <main class="app-contenido">
+                    <!-- Alcance por unidad: sin "Todas las unidades" y sin unidades a cargo no se ve ningún dato -->
+                    <h:panelGroup layout="block" styleClass="aviso-alcance" rendered="#{alcance.sinUnidades}">
+                        <i class="pi pi-info-circle"></i>
+                        <span><strong>No tienes unidades asignadas.</strong> Mientras el jefe de soporte no te asigne
+                            una unidad en Administración → Unidades, las pantallas se mostrarán vacías.</span>
+                    </h:panelGroup>
                     <ui:insert name="content">Contenido</ui:insert>
                 </main>
             </div>

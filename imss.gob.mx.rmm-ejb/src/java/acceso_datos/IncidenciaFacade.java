@@ -35,4 +35,12 @@ public class IncidenciaFacade extends AbstractFacade<Incidencia> {
                 + " WHERE UPPER(i.estado) IN ('ABIERTA', 'ENPROCESO', 'EN PROCESO', 'EN_PROCESO')", Long.class)
                 .getSingleResult();
     }
+
+    /** Incidencias abiertas o en proceso de equipos de esas unidades (no vacío). */
+    public long contarAbiertas(java.util.Collection<Short> unidades) {
+        return em.createQuery("SELECT COUNT(i) FROM Incidencia i JOIN i.idEquipo e JOIN e.idArea a"
+                + " WHERE UPPER(i.estado) IN ('ABIERTA', 'ENPROCESO', 'EN PROCESO', 'EN_PROCESO')"
+                + " AND a.idUnidadHomologada.idUnidadHomologada IN :u", Long.class)
+                .setParameter("u", unidades).getSingleResult();
+    }
 }

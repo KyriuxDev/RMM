@@ -27,13 +27,17 @@ public class CorreoController implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @EJB
+    private logica_negocio.CatalogoUnidadesBean catalogoBean;
+
+    @EJB
     private NotificacionBean notificacionBean;
 
     @Inject
     private AuthController authCtrl;
 
     private boolean configurado;
-    private List<Usuario> destinatarios = Collections.emptyList();
+    /** Unidades con sus encargados: a ellos les llega el correo de alertas críticas. */
+    private List<modelo.UnidadHomologada> unidades = Collections.emptyList();
     private List<Usuario> jefatura = Collections.emptyList();
 
     @PostConstruct
@@ -43,7 +47,7 @@ public class CorreoController implements Serializable {
 
     public void recargar() {
         configurado = notificacionBean.correoConfigurado();
-        destinatarios = notificacionBean.destinatarios(Permiso.GESTIONAR_ALERTAS.name());
+        unidades = catalogoBean.listarUnidadesConResponsables();
         jefatura = notificacionBean.destinatarios(Permiso.ADMINISTRAR.name());
     }
 
@@ -70,8 +74,26 @@ public class CorreoController implements Serializable {
         return NotificacionBean.MAX_INTENTOS;
     }
 
-    public List<Usuario> getDestinatarios() {
-        return destinatarios;
+    public List<modelo.UnidadHomologada> getUnidades() {
+        return unidades;
+    }
+
+    /** Encargados activos con correo (los que sí reciben). */
+    public List<Usuario> encargadosConCorreo(modelo.UnidadHomologada u) {
+        List<Usuario> r = new java.util.ArrayList<>();
+        if (u.getResponsables() != null) {
+            for (Usuario x : u.getResponsables()) {
+                if (x.getEstaActivo() && x.getCorreo() != null && !x.getCorreo().isBlank()) {
+                    r.add(x);
+                }
+            }
+        }
+        return r;
+    }
+
+    /** Unidades a las que no les llegaría ningún correo. */
+    public long getUnidadesSinEncargados() {
+        return unidades.stream().filter(u -> encargadosConCorreo(u).isEmpty()).count();
     }
 
     public List<Usuario> getJefatura() {

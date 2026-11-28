@@ -154,4 +154,38 @@ public class EquipoFacade extends AbstractFacade<Equipo> {
                 .setMaxResults(maximo)
                 .getResultList();
     }
+
+    // ------------------------------------------------------------------
+    // Alcance por unidad (usuarios sin "Todas las unidades"): mismas consultas,
+    // sólo con los equipos de las unidades indicadas (no vacío).
+    // ------------------------------------------------------------------
+
+    public Map<String, Long> contarActivosPorEstado(java.util.Collection<Short> unidades) {
+        Map<String, Long> r = new HashMap<>();
+        for (Object[] f : em.createQuery(
+                "SELECT e.estadoConexion, COUNT(e) FROM Equipo e JOIN e.idArea a"
+                + " WHERE e.estaActivo = true AND a.idUnidadHomologada.idUnidadHomologada IN :u"
+                + " GROUP BY e.estadoConexion", Object[].class)
+                .setParameter("u", unidades).getResultList()) {
+            r.put(f[0] == null ? "OFFLINE" : (String) f[0], ((Number) f[1]).longValue());
+        }
+        return r;
+    }
+
+    public long contarBajas(java.util.Collection<Short> unidades) {
+        return em.createQuery("SELECT COUNT(e) FROM Equipo e JOIN e.idArea a"
+                + " WHERE e.estaActivo = false AND a.idUnidadHomologada.idUnidadHomologada IN :u", Long.class)
+                .setParameter("u", unidades).getSingleResult();
+    }
+
+    public List<Equipo> listarSinSenal(int maximo, java.util.Collection<Short> unidades) {
+        return em.createQuery(
+                "SELECT e FROM Equipo e JOIN e.idArea a WHERE e.estaActivo = true"
+                + " AND (e.estadoConexion IS NULL OR e.estadoConexion <> 'ONLINE')"
+                + " AND a.idUnidadHomologada.idUnidadHomologada IN :u"
+                + " ORDER BY e.ultimaSenal, e.fechaRegistro", Equipo.class)
+                .setParameter("u", unidades)
+                .setMaxResults(maximo)
+                .getResultList();
+    }
 }

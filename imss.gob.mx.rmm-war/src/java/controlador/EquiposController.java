@@ -46,6 +46,9 @@ public class EquiposController implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private InventarioBean inventarioBean;
 
@@ -68,7 +71,7 @@ public class EquiposController implements Serializable {
 
     @PostConstruct
     public void init() {
-        hospitales = catalogoBean.listarUnidadesHomologadas();
+        hospitales = alcance.get().filtrarUnidades(catalogoBean.listarUnidadesHomologadas());
         consultarInventario();
     }
 
@@ -77,6 +80,7 @@ public class EquiposController implements Serializable {
         // Con una sola unidad la filtra la consulta; tipo, subtipo y varias unidades, aquí
         Short una = unidades.size() == 1 ? unidades.get(0) : null;
         todos = inventarioBean.listarEquipos(texto, null, una).stream()
+                .filter(alcance::permite)   // alcance por unidad
                 .filter(this::cumpleUnidad)
                 .collect(Collectors.toList());
         aplicarEstado();
@@ -127,7 +131,7 @@ public class EquiposController implements Serializable {
         if (idUnidadHomologada != null) {
             unidades = new ArrayList<>(List.of(idUnidadHomologada));
         }
-        if (estado != null || idUnidadHomologada != null) {
+        if (estado != null || idUnidadHomologada != null || (texto != null && !texto.isBlank())) {
             consultarInventario();
         }
     }

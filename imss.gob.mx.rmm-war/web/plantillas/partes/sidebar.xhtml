@@ -21,7 +21,10 @@
 
     <aside class="sidebar">
         <div class="sidebar-top">
-            <h:link outcome="#{authCtrl.paginaInicio}" styleClass="logo-rmm" value="RMM"/>
+            <div class="marca">
+                <h:link outcome="#{authCtrl.paginaInicio}" styleClass="logo-rmm" value="RMM"/>
+                <span class="marca-sub">IMSS · OOAD Oaxaca</span>
+            </div>
             <!-- Como Zabbix: el menú se encoge a íconos al quitar el mouse y se extiende al pasarlo.
                  Este botón lo deja fijo (abierto) o lo regresa a automático; se recuerda en el navegador. -->
             <button type="button" class="fijar-menu" onclick="RMM.alternarMenu()" title="Fijar menú">
@@ -100,6 +103,8 @@
                             styleClass="#{subseccion eq 'roles-permisos' ? 'activo' : ''}"/>
                 <p:menuitem value="Estructura" outcome="/vista/administracion/estructura.xhtml"
                             styleClass="#{subseccion eq 'estructura' ? 'activo' : ''}"/>
+                <p:menuitem value="Unidades" outcome="/vista/administracion/unidades.xhtml"
+                            styleClass="#{subseccion eq 'unidades' ? 'activo' : ''}"/>
                 <p:menuitem value="Metas SLA" outcome="/vista/administracion/metas-sla.xhtml"
                             styleClass="#{subseccion eq 'metas-sla' ? 'activo' : ''}"/>
                 <p:menuitem value="Correo y conectores" outcome="/vista/administracion/correo-conectores.xhtml"

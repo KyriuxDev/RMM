@@ -17,6 +17,8 @@
             <!-- Desde la Vista general: equipos.xhtml?estado=OFFLINE o ?unidad=N -->
             <f:viewParam name="estado" value="#{equiposCtrl.estado}"/>
             <f:viewParam name="unidad" value="#{equiposCtrl.idUnidadHomologada}"/>
+            <!-- Desde el buscador del encabezado: equipos.xhtml?q=texto -->
+            <f:viewParam name="q" value="#{equiposCtrl.texto}"/>
             <f:viewAction action="#{equiposCtrl.aplicarParametros}"/>
         </f:metadata>
     </ui:define>

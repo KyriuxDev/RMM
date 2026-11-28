@@ -43,6 +43,9 @@ public class HistorialEquipoController implements Serializable {
     private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd MMM HH:mm", ES);
     private static final DateTimeFormatter FORMATO_CON_ANIO = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm", ES);
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private IncidenciasBean incidenciasBean;
 
@@ -70,6 +73,10 @@ public class HistorialEquipoController implements Serializable {
                     FacesMessage.SEVERITY_ERROR, "No se encontró el equipo", "Escriba el hostname del equipo a consultar."));
             return null;
         }
+        String denegado = alcance.exigir(e);   // equipo de una unidad que no está a su cargo
+        if (denegado != null) {
+            return denegado;
+        }
         hostname = e.getHostname();
         consultar();
         return null;
@@ -78,12 +85,23 @@ public class HistorialEquipoController implements Serializable {
     /** Botón "Consultar". */
     public void consultar() {
         try {
+            if (!alcance.isTotal()) {
+                Equipo eq = buscarPorHostname(hostname);
+                if (eq != null && !alcance.permite(eq)) {
+                    throw new Excepciones("equipo", "Ese equipo no pertenece a una unidad a su cargo.");
+                }
+            }
             historial = incidenciasBean.historialPorEquipo(hostname, tipo, desde, hasta);
             conPeriodo = desde != null || hasta != null;
         } catch (Excepciones e) {
             historial = null;
             Mensajes.error("formHistorial", e, "No se pudo consultar el historial");
         }
+    }
+
+    /** Equipo (activo o dado de baja) por hostname, para revisar el alcance. */
+    private Equipo buscarPorHostname(String h) {
+        return incidenciasBean.buscarEquipoPorHostname(h);
     }
 
     /** Botón "Restablecer": limpia los filtros y el resultado. */
@@ -99,7 +117,12 @@ public class HistorialEquipoController implements Serializable {
 
     /** Sugerencias del campo "Equipo consultado" (hostname, IP, MAC o unidad; incluye equipos dados de baja). */
     public List<String> completarEquipo(String consulta) {
-        return incidenciasBean.sugerirEquipos(consulta);
+        List<String> r = incidenciasBean.sugerirEquipos(consulta);
+        if (alcance.isTotal()) {
+            return r;
+        }
+        return r.stream().filter(h -> alcance.permite(buscarPorHostname(h)))
+                .collect(java.util.stream.Collectors.toList());
     }
 
     // ------------------------------------------------------------------

@@ -34,4 +34,11 @@ public class AlertaFacade extends AbstractFacade<Alerta> {
         return em.createQuery("SELECT COUNT(a) FROM Alerta a WHERE UPPER(a.estado) = 'ACTIVA'", Long.class)
                 .getSingleResult();
     }
+
+    /** Alertas sin atender de equipos de esas unidades (no vacío). */
+    public long contarActivas(java.util.Collection<Short> unidades) {
+        return em.createQuery("SELECT COUNT(a) FROM Alerta a JOIN a.idEquipo e JOIN e.idArea ar"
+                + " WHERE UPPER(a.estado) = 'ACTIVA' AND ar.idUnidadHomologada.idUnidadHomologada IN :u", Long.class)
+                .setParameter("u", unidades).getSingleResult();
+    }
 }

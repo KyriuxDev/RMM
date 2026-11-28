@@ -40,6 +40,9 @@ public class InventarioController implements Serializable {
 
     static final String LISTA = "/vista/inventario/equipos.xhtml?faces-redirect=true";
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private InventarioBean inventarioBean;
 
@@ -71,7 +74,7 @@ public class InventarioController implements Serializable {
 
     @PostConstruct
     public void init() {
-        hospitales = catalogoBean.listarUnidadesHomologadas();
+        hospitales = alcance.get().filtrarUnidades(catalogoBean.listarUnidadesHomologadas());
         responsables = administracionBean.listarUsuariosActivos();
         limpiarFormulario();
     }
@@ -88,6 +91,10 @@ public class InventarioController implements Serializable {
             Mensajes.error("No se puede editar el equipo",
                     e == null ? "El equipo ya no existe." : "El equipo " + e.getHostname() + " está dado de baja.");
             return LISTA;
+        }
+        String denegado = alcance.exigir(e);   // equipo de una unidad que no está a su cargo
+        if (denegado != null) {
+            return denegado;
         }
         // Copia de los datos para el formulario
         nuevo = new Equipo();
@@ -127,7 +134,7 @@ public class InventarioController implements Serializable {
     /** ?area=N (desde Estructura): deja elegidos la unidad y el área. */
     private void elegirAreaInicial() {
         Area a = catalogoBean.buscarArea(idAreaInicial);
-        if (a == null || a.getIdUnidadHomologada() == null) {
+        if (a == null || a.getIdUnidadHomologada() == null || !alcance.get().permite(a.getIdUnidadHomologada())) {
             return;
         }
         idUnidadHomologada = a.getIdUnidadHomologada().getIdUnidadHomologada();
@@ -171,9 +178,21 @@ public class InventarioController implements Serializable {
         return a.getClave() + (inmueble == null ? "" : " · inmueble " + inmueble);
     }
 
+    /** Alcance por unidad: el área elegida debe ser de una unidad a su cargo. */
+    private void exigirAreaEnAlcance() {
+        if (alcance.isTotal() || idArea == null) {
+            return;
+        }
+        Area a = catalogoBean.buscarArea(idArea);
+        if (a == null || !alcance.get().permite(a.getIdUnidadHomologada())) {
+            throw new Excepciones("area", "El área elegida no pertenece a una unidad a su cargo.");
+        }
+    }
+
     /** SD-05c guardarNuevoEquipo(datos). */
     public void guardarNuevoEquipo() {
         try {
+            exigirAreaEnAlcance();
             registrado = inventarioBean.registrarEquipo(nuevo, hardware, idArea, idResponsable);
             // mostrarResultado(resultado)
             Mensajes.info("Equipo registrado",
@@ -189,6 +208,7 @@ public class InventarioController implements Serializable {
     /** SD-05c guardarCambios(idEquipo, datos). Regresa a la lista si todo salió bien. */
     public String guardarCambios() {
         try {
+            exigirAreaEnAlcance();
             Equipo editado = inventarioBean.editarEquipo(idEquipo, nuevo, hardware, idArea, idResponsable);
             FacesContext.getCurrentInstance().getExternalContext().getFlash().setKeepMessages(true);
             Mensajes.info("Equipo actualizado", "Se guardaron los cambios de " + editado.getHostname() + ".");

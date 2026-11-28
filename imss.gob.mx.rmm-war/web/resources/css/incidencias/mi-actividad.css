@@ -119,3 +119,13 @@
 
 /* HU-14: Equipos a mi cargo */
 .act-equipos { margin-top: 24px; }
+
+/* Unidades a mi cargo (Administración → Unidades) */
+.act-unidades { margin-top: 24px; }
+.act-unidades .barra-disponibilidad { display: flex; align-items: center; gap: 8px; }
+.act-unidades .barra-disponibilidad .barra { flex: 1; height: 8px; background-color: #EBEEF0; }
+.act-unidades .barra-disponibilidad .relleno { display: block; height: 100%; }
+.act-unidades .barra-disponibilidad .relleno.buena { background-color: var(--verde); }
+.act-unidades .barra-disponibilidad .relleno.regular { background-color: #B87700; }
+.act-unidades .barra-disponibilidad .relleno.mala { background-color: var(--rojo); }
+.act-unidades .barra-disponibilidad .valor { width: 38px; text-align: right; font-size: 12px; }

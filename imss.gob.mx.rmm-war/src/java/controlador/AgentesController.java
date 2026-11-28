@@ -42,6 +42,9 @@ public class AgentesController implements Serializable {
 
     private static final long DIA_MS = 24L * 3600 * 1000;
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private InventarioBean inventarioBean;
 
@@ -59,6 +62,7 @@ public class AgentesController implements Serializable {
     public void consultar() {
         todos = inventarioBean.listarEquipos(texto, null, null).stream()
                 .filter(Equipo::getEstaActivo)
+                .filter(alcance::permite)   // alcance por unidad
                 .collect(Collectors.toList());
         aplicarFiltro();
     }

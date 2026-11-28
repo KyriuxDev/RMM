@@ -40,9 +40,19 @@ public class TablerosBean {
     @EJB
     private UnidadHomologadaFacade unidadFacade;
 
-    /** Indicadores de la parte de arriba del tablero. */
+    /** Indicadores de la parte de arriba del tablero (todo el OOAD). */
     public Resumen resumen() {
-        Map<String, Long> porEstado = equipoFacade.contarActivosPorEstado();
+        return resumen(Alcance.total());
+    }
+
+    /** Indicadores de la parte de arriba del tablero, sólo con las unidades del alcance. */
+    public Resumen resumen(Alcance alcance) {
+        if (alcance.isSinUnidades()) {
+            return new Resumen();
+        }
+        boolean total = alcance.isTotal();
+        java.util.Set<Short> u = alcance.getUnidades();
+        Map<String, Long> porEstado = total ? equipoFacade.contarActivosPorEstado() : equipoFacade.contarActivosPorEstado(u);
         Resumen r = new Resumen();
         r.enLinea = porEstado.getOrDefault("ONLINE", 0L);
         r.conAlerta = porEstado.getOrDefault("ALERTA", 0L);
@@ -50,9 +60,30 @@ public class TablerosBean {
                 .filter(e -> !"ONLINE".equals(e.getKey()) && !"ALERTA".equals(e.getKey()))
                 .mapToLong(Map.Entry::getValue).sum();
         r.activos = r.enLinea + r.conAlerta + r.sinConexion;
-        r.bajas = equipoFacade.contarBajas();
-        r.alertasActivas = alertaFacade.contarActivas();
-        r.incidenciasAbiertas = incidenciaFacade.contarAbiertas();
+        r.bajas = total ? equipoFacade.contarBajas() : equipoFacade.contarBajas(u);
+        r.alertasActivas = total ? alertaFacade.contarActivas() : alertaFacade.contarActivas(u);
+        r.incidenciasAbiertas = total ? incidenciaFacade.contarAbiertas() : incidenciaFacade.contarAbiertas(u);
+        return r;
+    }
+
+    /**
+     * Mi actividad → "Unidades a mi cargo": las unidades de las que el usuario es
+     * responsable (Administración → Unidades) con sus equipos por estado. Las que
+     * todavía no tienen equipos salen en ceros.
+     */
+    public List<FilaUnidad> unidadesACargo(Integer idUsuario) {
+        List<FilaUnidad> r = new java.util.ArrayList<>();
+        if (idUsuario == null) {
+            return r;
+        }
+        Map<Short, FilaUnidad> porId = new LinkedHashMap<>();
+        for (FilaUnidad f : equiposPorUnidad()) {
+            porId.put(f.idUnidadHomologada, f);
+        }
+        for (UnidadHomologada u : unidadFacade.unidadesACargo(idUsuario)) {
+            FilaUnidad f = porId.get(u.getIdUnidadHomologada());
+            r.add(f != null ? f : new FilaUnidad(u.getIdUnidadHomologada(), u.getNombre()));
+        }
         return r;
     }
 
@@ -90,6 +121,22 @@ public class TablerosBean {
 
     public List<Equipo> sinSenal(int maximo) {
         return equipoFacade.listarSinSenal(maximo);
+    }
+
+    public List<Equipo> sinSenal(int maximo, Alcance alcance) {
+        if (alcance.isTotal()) {
+            return sinSenal(maximo);
+        }
+        return alcance.isSinUnidades() ? new ArrayList<>() : equipoFacade.listarSinSenal(maximo, alcance.getUnidades());
+    }
+
+    /** Equipos por unidad, sólo las unidades del alcance. */
+    public List<FilaUnidad> equiposPorUnidad(Alcance alcance) {
+        List<FilaUnidad> r = equiposPorUnidad();
+        if (!alcance.isTotal()) {
+            r.removeIf(f -> !alcance.permite(f.idUnidadHomologada));
+        }
+        return r;
     }
 
     public List<Equipo> ultimosRegistrados(int maximo) {

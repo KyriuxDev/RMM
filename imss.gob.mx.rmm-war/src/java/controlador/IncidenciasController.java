@@ -34,8 +34,14 @@ public class IncidenciasController implements Serializable {
 
     private static final String PRIORIDAD_INICIAL = "Media";
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private IncidenciasBean incidenciasBean;
+
+    @EJB
+    private logica_negocio.CatalogoUnidadesBean catalogoBean;
 
     @Inject
     private AuthController authCtrl;
@@ -52,6 +58,12 @@ public class IncidenciasController implements Serializable {
     private String prioridadNueva;
     private Integer idTecnico;
     private Equipo equipoSeleccionado;
+    /** Nombre del responsable de la unidad que se propuso como técnico (para avisarlo bajo el campo). */
+    private String tecnicoPropuesto;
+
+    // ?equipo=HOSTNAME (desde la ficha del equipo)
+    private String equipoParam;
+    private boolean abrirDialogo;
 
     // Datos de la pantalla
     private List<Incidencia> incidencias;
@@ -69,7 +81,7 @@ public class IncidenciasController implements Serializable {
     // ------------------------------------------------------------------
 
     public void consultar() {
-        incidencias = incidenciasBean.listar(texto, estado, prioridad, origen);
+        incidencias = alcance.get().filtrar(incidenciasBean.listar(texto, estado, prioridad, origen), Incidencia::getIdEquipo);
     }
 
     public void limpiarFiltros() {
@@ -93,19 +105,75 @@ public class IncidenciasController implements Serializable {
         limpiarFormulario();
     }
 
+    /**
+     * f:viewAction: desde la ficha del equipo se llega con ?equipo=HOSTNAME.
+     * Deja el formulario con ese equipo elegido y la página abre el diálogo.
+     */
+    public void prepararDesdeEquipo() {
+        if (equipoParam == null || equipoParam.isBlank()) {
+            return;
+        }
+        limpiarFormulario();
+        hostname = equipoParam.trim();
+        seleccionarEquipo();
+        abrirDialogo = true;
+    }
+
     /** Sugerencias del campo "Equipo afectado" (hostname, IP, MAC o unidad). */
     public List<String> completarEquipo(String consulta) {
-        return incidenciasBean.sugerirHostnames(consulta);
+        List<String> r = incidenciasBean.sugerirHostnames(consulta);
+        if (alcance.isTotal()) {
+            return r;
+        }
+        // Sólo equipos de sus unidades (son pocas sugerencias)
+        return r.stream().filter(h -> alcance.permite(incidenciasBean.buscarEquipoActivo(h)))
+                .collect(java.util.stream.Collectors.toList());
     }
 
     /** Al elegir o escribir un equipo: se muestra su estado, unidad y responsable debajo del campo. */
     public void seleccionarEquipo() {
         equipoSeleccionado = incidenciasBean.buscarEquipoActivo(hostname);
+        if (equipoSeleccionado != null && !alcance.permite(equipoSeleccionado)) {
+            equipoSeleccionado = null;   // de una unidad que no está a su cargo
+        }
+        proponerTecnico();
+    }
+
+    /**
+     * Técnico por defecto: el responsable de la unidad del equipo (Administración →
+     * Unidades) que pueda atender incidencias y tenga menos pendientes. Si la unidad
+     * no tiene, se queda quien registra.
+     */
+    private void proponerTecnico() {
+        tecnicoPropuesto = null;
+        if (equipoSeleccionado == null) {
+            return;
+        }
+        Usuario mejor = null;
+        int menos = Integer.MAX_VALUE;
+        for (Usuario r : catalogoBean.responsablesDeEquipo(equipoSeleccionado.getIdEquipo())) {
+            boolean asignable = tecnicos.stream().anyMatch(t -> t.getIdUsuario().equals(r.getIdUsuario()));
+            if (!asignable) {
+                continue;
+            }
+            int pendientes = incidenciasBean.misPendientes(r.getIdUsuario()).size();
+            if (pendientes < menos) {
+                menos = pendientes;
+                mejor = r;
+            }
+        }
+        if (mejor != null) {
+            idTecnico = mejor.getIdUsuario();
+            tecnicoPropuesto = mejor.getNombre();
+        }
     }
 
     /** Botón "Registrar incidencia" del diálogo. */
     public void guardar() {
         try {
+            if (!alcance.permite(incidenciasBean.buscarEquipoActivo(hostname))) {
+                throw new Excepciones("equipo", "Ese equipo no pertenece a una unidad a su cargo.");
+            }
             Incidencia i = incidenciasBean.registrarManual(hostname, descripcion, prioridadNueva, idTecnico);
             Mensajes.info("Incidencia registrada",
                     IncidenciasBean.codigo(i) + " · " + i.getIdEquipo().getHostname()
@@ -123,6 +191,7 @@ public class IncidenciasController implements Serializable {
         descripcion = null;
         prioridadNueva = PRIORIDAD_INICIAL;
         equipoSeleccionado = null;
+        tecnicoPropuesto = null;
         // Por defecto, la incidencia queda asignada a quien la registra
         Integer actual = authCtrl.getUsuario() == null ? null : authCtrl.getUsuario().getIdUsuario();
         idTecnico = null;
@@ -205,6 +274,22 @@ public class IncidenciasController implements Serializable {
     }
 
     // Getters y setters
+
+    public String getTecnicoPropuesto() {
+        return tecnicoPropuesto;
+    }
+
+    public String getEquipoParam() {
+        return equipoParam;
+    }
+
+    public void setEquipoParam(String equipoParam) {
+        this.equipoParam = equipoParam;
+    }
+
+    public boolean isAbrirDialogo() {
+        return abrirDialogo;
+    }
 
     public String getTexto() {
         return texto;

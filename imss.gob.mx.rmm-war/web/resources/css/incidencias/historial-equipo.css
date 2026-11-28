@@ -8,17 +8,9 @@
 .campos-filtro .hist-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 .campos-filtro .ui-autocomplete,
-.campos-filtro .ui-autocomplete-input,
-.campos-filtro .ui-datepicker { width: 100% !important; }
+.campos-filtro .ui-autocomplete-input { width: 100% !important; }
 
-/* El calendario queda pegado al campo, del mismo alto */
-.campos-filtro .ui-datepicker { display: inline-flex; }
-.campos-filtro .ui-datepicker .ui-inputfield { flex: 1; }
-.campos-filtro .ui-datepicker .ui-datepicker-trigger {
-    width: 28px;
-    height: 26px;
-    padding: 0;
-}
+/* Los calendarios (p:datePicker con ícono) se acomodan en principal.css (.ui-calendar) */
 
 .campos-filtro .hist-campo .ui-message { font-size: 11px; }
 

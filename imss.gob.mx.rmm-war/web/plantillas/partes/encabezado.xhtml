@@ -27,14 +27,24 @@
             <ui:insert name="accionesEncabezado"/>
         </div>
 
-        <h:form id="formBuscar" styleClass="encabezado-buscar" prependId="false">
+        <!-- Buscador: Enter = buscar (EncabezadoController.buscar). Un equipo = su ficha; varios = listado filtrado -->
+        <h:form id="formBuscar" styleClass="encabezado-buscar" prependId="false"
+                rendered="#{authCtrl.tienePermiso('GESTIONAR_INVENTARIO') or authCtrl.tienePermiso('VER_MONITOREO')}">
             <i class="pi pi-search"></i>
-            <p:inputText id="buscarEquipo" placeholder="Buscar equipo por hostname o IP" autocomplete="off"/>
+            <p:inputText id="buscarEquipo" value="#{encabezadoCtrl.texto}" maxlength="100"
+                         placeholder="Buscar equipo por hostname, IP o MAC" autocomplete="off"
+                         title="Escriba y presione Enter"/>
+            <h:commandButton action="#{encabezadoCtrl.buscar}" style="display: none" tabindex="-1"/>
         </h:form>
 
-        <a href="#" class="campana" title="Alertas activas">
+        <!-- Campana: alertas sin atender -->
+        <h:link outcome="/vista/alertas/alertas-activas" styleClass="campana"
+                title="#{encabezadoCtrl.alertasActivas} alerta(s) sin atender"
+                rendered="#{authCtrl.tienePermiso('GESTIONAR_ALERTAS')}">
             <i class="pi pi-bell"></i>
-        </a>
+            <h:outputText value="#{encabezadoCtrl.alertasActivas gt 99 ? '99+' : encabezadoCtrl.alertasActivas}"
+                          styleClass="contador" rendered="#{encabezadoCtrl.alertasActivas gt 0}"/>
+        </h:link>
     </header>
 
 </ui:composition>

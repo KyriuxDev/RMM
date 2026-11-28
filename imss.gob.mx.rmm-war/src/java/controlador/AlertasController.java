@@ -28,6 +28,9 @@ public class AlertasController implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private AlertasBean alertasBean;
 
@@ -51,7 +54,7 @@ public class AlertasController implements Serializable {
     }
 
     public void consultar() {
-        filas = alertasBean.activas(tipo, orden);
+        filas = alcance.get().filtrarPorUnidad(alertasBean.activas(tipo, orden), FilaAlerta::getIdUnidad);
         actualizado = new Date();
     }
 

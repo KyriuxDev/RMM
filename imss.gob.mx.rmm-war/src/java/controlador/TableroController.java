@@ -42,6 +42,9 @@ public class TableroController implements Serializable {
     private TablerosBean tablerosBean;
 
     @Inject
+    private AlcanceController alcance;
+
+    @Inject
     private AuthController authCtrl;
 
     private Resumen resumen;
@@ -55,9 +58,10 @@ public class TableroController implements Serializable {
 
     /** SD-04a consultarIndicadores(): también lo llama el botón "Actualizar". */
     public void actualizar() {
-        resumen = tablerosBean.resumen();
-        unidades = tablerosBean.equiposPorUnidad();
-        sinSenal = tablerosBean.sinSenal(8);
+        // Alcance por unidad: sin "Todas las unidades", sólo las unidades a cargo del usuario
+        resumen = tablerosBean.resumen(alcance.get());
+        unidades = tablerosBean.equiposPorUnidad(alcance.get());
+        sinSenal = tablerosBean.sinSenal(8, alcance.get());
     }
 
     /** "Buenos días, Tania" según la hora. */

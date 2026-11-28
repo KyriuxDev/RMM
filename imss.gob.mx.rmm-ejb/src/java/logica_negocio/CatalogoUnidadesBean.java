@@ -17,6 +17,9 @@ import java.util.Map;
 import acceso_datos.EquipoFacade;
 import acceso_datos.ClasificacionUnidadFacade;
 import acceso_datos.ZonaFacade;
+import acceso_datos.UsuarioFacade;
+import modelo.Usuario;
+import excepciones.Excepciones;
 import modelo.Area;
 import modelo.Region;
 import modelo.UnidadHomologada;
@@ -53,6 +56,9 @@ public class CatalogoUnidadesBean {
 
     @EJB
     private EquipoFacade equipoFacade;
+
+    @EJB
+    private UsuarioFacade usuarioFacade;
 
     /**
      * listarUnidades(filtro) de SD-07b: cada fila es un área con su unidad de
@@ -97,6 +103,118 @@ public class CatalogoUnidadesBean {
     /** Región por id, o null. */
     public Region buscarRegion(Short idRegion) {
         return idRegion == null ? null : regionFacade.find(idRegion);
+    }
+
+    // ------------------------------------------------------------------
+    // Ubicación de unidades (Geomapa de Tableros → Vista general)
+    // ------------------------------------------------------------------
+
+    /** Límites aproximados del estado de Oaxaca, con margen, para atrapar coordenadas mal capturadas. */
+    public static final double LAT_MIN = 15.5, LAT_MAX = 18.8;
+    public static final double LNG_MIN = -98.7, LNG_MAX = -93.7;
+
+    /**
+     * Guarda la latitud y longitud de una unidad homologada. Si las dos vienen
+     * vacías, le quita la ubicación (deja de dibujarse en el mapa).
+     *
+     * @throws Excepciones si la unidad no existe, falta una de las dos
+     *         coordenadas o el punto queda fuera de Oaxaca (casi siempre es
+     *         que se invirtieron latitud y longitud o falta el signo menos)
+     */
+    public void guardarCoordenadas(Short idUnidadHomologada, Double latitud, Double longitud) {
+        UnidadHomologada u = buscarUnidadHomologada(idUnidadHomologada);
+        if (u == null) {
+            throw new Excepciones("unidad", "Seleccione la unidad.");
+        }
+        if (latitud == null && longitud == null) {
+            u.setLatitud(null);
+            u.setLongitud(null);
+            unidadHomologadaFacade.edit(u);
+            return;
+        }
+        if (latitud == null) {
+            throw new Excepciones("latitud", "Escriba la latitud o elija el punto en el mapa.");
+        }
+        if (longitud == null) {
+            throw new Excepciones("longitud", "Escriba la longitud o elija el punto en el mapa.");
+        }
+        if (latitud < LAT_MIN || latitud > LAT_MAX) {
+            throw new Excepciones("latitud", String.format(java.util.Locale.ROOT,
+                    "La latitud debe estar entre %.1f y %.1f (estado de Oaxaca).", LAT_MIN, LAT_MAX));
+        }
+        if (longitud < LNG_MIN || longitud > LNG_MAX) {
+            throw new Excepciones("longitud", String.format(java.util.Locale.ROOT,
+                    "La longitud debe estar entre %.1f y %.1f (estado de Oaxaca; lleva signo menos).", LNG_MIN, LNG_MAX));
+        }
+        // 6 decimales ≈ 10 cm: más precisión no aporta nada
+        u.setLatitud(Math.round(latitud * 1e6) / 1e6);
+        u.setLongitud(Math.round(longitud * 1e6) / 1e6);
+        unidadHomologadaFacade.edit(u);
+    }
+
+    /**
+     * Guarda en una sola transacción la ubicación y los responsables de la unidad
+     * (Administración → Unidades).
+     *
+     * @param idsResponsables usuarios activos a cargo de la unidad (vacío = ninguno)
+     */
+    public void guardarUnidad(Short idUnidadHomologada, Double latitud, Double longitud,
+            List<Integer> idsResponsables) {
+        guardarCoordenadas(idUnidadHomologada, latitud, longitud);
+        guardarResponsables(idUnidadHomologada, idsResponsables);
+    }
+
+    /** Reemplaza los responsables de la unidad. Sólo acepta usuarios activos. */
+    public void guardarResponsables(Short idUnidadHomologada, List<Integer> idsResponsables) {
+        UnidadHomologada u = buscarUnidadHomologada(idUnidadHomologada);
+        if (u == null) {
+            throw new Excepciones("unidad", "Seleccione la unidad.");
+        }
+        List<Usuario> nuevos = new ArrayList<>();
+        if (idsResponsables != null) {
+            for (Integer id : idsResponsables) {
+                Usuario us = id == null ? null : usuarioFacade.find(id);
+                if (us == null || !us.getEstaActivo()) {
+                    throw new Excepciones("responsables", "Uno de los responsables ya no existe o está inactivo.");
+                }
+                if (nuevos.stream().noneMatch(x -> x.getIdUsuario().equals(us.getIdUsuario()))) {
+                    nuevos.add(us);
+                }
+            }
+        }
+        u.setResponsables(nuevos);
+        unidadHomologadaFacade.edit(u);
+    }
+
+    /** Responsables activos de la unidad del equipo (vacío si el equipo no tiene unidad o no hay). */
+    public List<Usuario> responsablesDeEquipo(Integer idEquipo) {
+        UnidadHomologada u = idEquipo == null ? null : unidadHomologadaFacade.unidadDeEquipo(idEquipo);
+        if (u == null || u.getResponsables() == null) {
+            return new ArrayList<>();
+        }
+        return u.getResponsables().stream().filter(Usuario::getEstaActivo).collect(Collectors.toList());
+    }
+
+    /** Usuario responsable del equipo (no de la unidad), o null. */
+    public Usuario responsableDelEquipo(Integer idEquipo) {
+        Equipo e = idEquipo == null ? null : equipoFacade.find(idEquipo);
+        return e == null ? null : e.getIdUsuario();
+    }
+
+    /** Unidades homologadas con sus responsables ya cargados (Administración → Unidades). */
+    public List<UnidadHomologada> listarUnidadesConResponsables() {
+        List<UnidadHomologada> lista = listarUnidadesHomologadas();
+        lista.forEach(u -> {
+            if (u.getResponsables() != null) {
+                u.getResponsables().size();   // carga la relación dentro de la transacción
+            }
+        });
+        return lista;
+    }
+
+    /** Unidades de las que el usuario es responsable. */
+    public List<UnidadHomologada> unidadesACargo(Integer idUsuario) {
+        return idUsuario == null ? new ArrayList<>() : unidadHomologadaFacade.unidadesACargo(idUsuario);
     }
 
     /** Unidad homologada por id, o null. */

@@ -24,6 +24,9 @@ public class NotificacionesController implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private NotificacionBean notificacionBean;
 
@@ -36,7 +39,7 @@ public class NotificacionesController implements Serializable {
     }
 
     public void consultar() {
-        filas = notificacionBean.recientes();
+        filas = alcance.get().filtrarPorUnidad(notificacionBean.recientes(), FilaNotificacion::getIdUnidad);
         actualizado = new Date();
     }
 

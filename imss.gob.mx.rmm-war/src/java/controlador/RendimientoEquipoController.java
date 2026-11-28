@@ -50,6 +50,9 @@ public class RendimientoEquipoController implements Serializable {
     private static final String AMBAR = "#D38B00";
     private static final String MORADO = "#6A4C93";
 
+    @jakarta.inject.Inject
+    private AlcanceController alcance;
+
     @EJB
     private MonitoreoBean monitoreoBean;
 
@@ -72,6 +75,10 @@ public class RendimientoEquipoController implements Serializable {
             FacesContext.getCurrentInstance().getExternalContext().getFlash().setKeepMessages(true);
             Mensajes.error("No se encontró el equipo", "Elija un equipo de la lista.");
             return LISTA;
+        }
+        String denegado = alcance.exigir(equipo);   // equipo de una unidad que no está a su cargo
+        if (denegado != null) {
+            return denegado;
         }
         actualizar();
         return null;
