@@ -7,6 +7,9 @@ import java.util.Date;
 import java.util.List;
 import modelo.Alerta;
 import modelo.Equipo;
+import modelo.Informe;
+import modelo.RedUnidad;
+import modelo.Area;
 import modelo.Periferico;
 import modelo.SesionMonitoreo;
 import modelo.Software;
@@ -111,5 +114,53 @@ public class IngestaFacade {
 
     public void eliminar(Object entidad) {
         em.remove(em.contains(entidad) ? entidad : em.merge(entidad));
+    }
+
+    /**
+     * HU-4: las capturas anteriores a "antesDe" (la más reciente primero), para
+     * saber si el uso alto ya venía de antes o es un pico de un momento.
+     */
+    public List<Informe> informesAnteriores(Equipo equipo, Date antesDe, int maximo) {
+        return em.createQuery(
+                "SELECT i FROM Informe i WHERE i.idEquipo = :e AND i.fechaRegistro < :f"
+                + " ORDER BY i.fechaRegistro DESC", Informe.class)
+                .setParameter("e", equipo)
+                .setParameter("f", antesDe)
+                .setMaxResults(maximo)
+                .getResultList();
+    }
+
+    /** HU-4/HU-8: nombres del software marcado como no autorizado en un equipo. */
+    public List<String> softwareNoAutorizado(Equipo equipo) {
+        return em.createQuery(
+                "SELECT s.nombre FROM Software s WHERE s.idEquipo = :e AND s.autorizado = false"
+                + " ORDER BY s.nombre", String.class)
+                .setParameter("e", equipo)
+                .getResultList();
+    }
+
+    /** HU-4/HU-8: equipos activos que tienen instalado un software (por nombre). */
+    public List<Equipo> equiposConSoftware(String nombre) {
+        return em.createQuery(
+                "SELECT DISTINCT s.idEquipo FROM Software s WHERE LOWER(s.nombre) = :n"
+                + " AND s.idEquipo.estaActivo = true", Equipo.class)
+                .setParameter("n", nombre.toLowerCase(java.util.Locale.ROOT))
+                .getResultList();
+    }
+
+    /**
+     * Área que corresponde a una IP según la tabla red_unidad (los 3 primeros
+     * octetos), o null si la red no está registrada o no tiene área.
+     */
+    public Area areaDeIp(String ip) {
+        if (ip == null) {
+            return null;
+        }
+        String[] p = ip.trim().split("\\.");
+        if (p.length != 4) {
+            return null;   // no es IPv4
+        }
+        RedUnidad r = em.find(RedUnidad.class, p[0] + "." + p[1] + "." + p[2]);
+        return r == null ? null : r.getIdArea();
     }
 }

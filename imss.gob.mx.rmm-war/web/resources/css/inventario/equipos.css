@@ -1,0 +1,13 @@
+/* Inventario → Equipos: vista agrupada (HU-11) */
+.grupos-equipos { display: flex; flex-direction: column; gap: 10px; }
+
+.grupo-equipos.ui-panel { padding: 0; }
+.grupo-equipos .ui-panel-titlebar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px; background-color: #FFFFFF; border: none; border-bottom: 1px solid #DFE4E7;
+}
+.grupo-equipos .ui-panel-title { display: flex; align-items: baseline; gap: 12px; flex: 1; min-width: 0; font-weight: 400; }
+.grupo-equipos .grupo-nombre { font-weight: 700; font-size: 14px; white-space: nowrap; }
+.grupo-equipos .grupo-detalle { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grupo-equipos .grupo-cifras { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.grupo-equipos .ui-panel-content { padding: 0; }

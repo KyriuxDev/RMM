@@ -255,6 +255,59 @@ public class IncidenciasBean {
     }
 
     /**
+     * HU-14: equipos de los que el usuario es responsable, con sus alertas
+     * activas e incidencias pendientes. Primero los que necesitan atención
+     * (con alertas o incidencias, o sin conexión), luego por hostname.
+     */
+    public List<EquipoAsignado> misEquipos(Integer idUsuario) {
+        Validacion.requerido(idUsuario, "usuario", "No se identificó al usuario");
+        java.util.Map<Integer, Long> alertas = consultaFacade.alertasActivasPorEquipo(idUsuario);
+        java.util.Map<Integer, Long> pendientes = consultaFacade.incidenciasPendientesPorEquipo(idUsuario);
+        List<EquipoAsignado> r = new ArrayList<>();
+        for (Equipo e : consultaFacade.equiposDeResponsable(idUsuario)) {
+            r.add(new EquipoAsignado(e, alertas.getOrDefault(e.getIdEquipo(), 0L),
+                    pendientes.getOrDefault(e.getIdEquipo(), 0L)));
+        }
+        r.sort(Comparator.comparing((EquipoAsignado a) -> !a.isRequiereAtencion())
+                .thenComparing(a -> a.getEquipo().getHostname() == null ? "" : a.getEquipo().getHostname()));
+        return r;
+    }
+
+    /** Renglón de "Mis equipos" (HU-14). */
+    public static class EquipoAsignado implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        private final Equipo equipo;
+        private final long alertasActivas;
+        private final long incidenciasPendientes;
+
+        EquipoAsignado(Equipo equipo, long alertasActivas, long incidenciasPendientes) {
+            this.equipo = equipo;
+            this.alertasActivas = alertasActivas;
+            this.incidenciasPendientes = incidenciasPendientes;
+        }
+
+        public Equipo getEquipo() {
+            return equipo;
+        }
+
+        public long getAlertasActivas() {
+            return alertasActivas;
+        }
+
+        public long getIncidenciasPendientes() {
+            return incidenciasPendientes;
+        }
+
+        /** Tiene alertas, incidencias pendientes o no está en línea. */
+        public boolean isRequiereAtencion() {
+            return alertasActivas > 0 || incidenciasPendientes > 0
+                    || !"ONLINE".equals(equipo.getEstadoConexion());
+        }
+    }
+
+    /**
      * HU-14: el técnico empieza a atender su incidencia (Abierta → EnProceso).
      *
      * @param idUsuario usuario en sesión: sólo puede mover incidencias asignadas a él

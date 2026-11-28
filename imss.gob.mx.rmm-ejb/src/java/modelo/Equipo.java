@@ -105,6 +105,9 @@ public class Equipo implements Serializable {
     @Size(max = 100)
     @Column(name = "usuario_sesion")
     private String usuarioSesion;
+    /** Versión del agente que reportó al registrarse (null = alta manual o agente anterior a 1.1.0). */
+    @Column(name = "version_agente")
+    private String versionAgente;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "idEquipo")
     private List<Alerta> alertaList;
     @OneToMany(cascade = CascadeType.ALL, mappedBy = "idEquipo")
@@ -288,6 +291,14 @@ public class Equipo implements Serializable {
 
     public void setSesionMonitoreoList(List<SesionMonitoreo> sesionMonitoreoList) {
         this.sesionMonitoreoList = sesionMonitoreoList;
+    }
+
+    public String getVersionAgente() {
+        return versionAgente;
+    }
+
+    public void setVersionAgente(String versionAgente) {
+        this.versionAgente = versionAgente;
     }
 
     public Area getIdArea() {

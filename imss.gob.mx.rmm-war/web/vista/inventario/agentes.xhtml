@@ -8,9 +8,9 @@
                 template="/plantillas/plantillaPrincipal.xhtml">
 
     <!-- Inventario → Agentes (HU-1)
-         Página creada en la fase 0 para que el menú ya apunte aquí.
-         Reemplacen el contenido de "content" con la vista real; no cambien
-         los ui:param de seccion/subseccion (el menú los usa para resaltar). -->
+         Equipos con el agente instalado: versión que reportan (contra la versión
+         que se distribuye), fecha de registro y último contacto.
+         Tarjetas: con agente, al día, desactualizados, sin reportar (+24 h) y sin agente. -->
     <ui:param name="seccion" value="inventario"/>
     <ui:param name="subseccion" value="agentes"/>
     <ui:param name="migaSeccion" value="Inventario"/>
@@ -22,14 +22,105 @@
     </ui:define>
 
     <ui:define name="content">
-        <div class="vista-formulario">
-            <div class="tarjeta">
-                <div class="tarjeta-titulo">
-                    <h2>Agentes</h2>
-                    <span class="tenue">HU-1 · En construcción</span>
+        <h:form id="formAgentes" styleClass="vista-formulario">
+            <p:messages id="mensajes" showSummary="true" showDetail="true" globalOnly="true" closable="true"/>
+
+            <!-- Resumen: clic en una tarjeta filtra -->
+            <p:outputPanel id="panelResumen" layout="block" styleClass="resumen-grid">
+                <p:commandLink action="#{agentesCtrl.filtrar('CON_AGENTE')}" process="@this"
+                               update="panelResumen tablaAgentes"
+                               styleClass="resumen #{agentesCtrl.elegido('CON_AGENTE') ? 'elegida' : ''}">
+                    <span class="tenue">Con agente</span>
+                    <span class="cifra">#{agentesCtrl.contar('CON_AGENTE')}</span>
+                </p:commandLink>
+                <p:commandLink action="#{agentesCtrl.filtrar('AL_DIA')}" process="@this"
+                               update="panelResumen tablaAgentes"
+                               styleClass="resumen #{agentesCtrl.elegido('AL_DIA') ? 'elegida' : ''}">
+                    <span class="tenue">Al día (#{agentesCtrl.versionActual})</span>
+                    <span class="cifra cifra-verde">#{agentesCtrl.contar('AL_DIA')}</span>
+                </p:commandLink>
+                <p:commandLink action="#{agentesCtrl.filtrar('DESACTUALIZADO')}" process="@this"
+                               update="panelResumen tablaAgentes"
+                               styleClass="resumen #{agentesCtrl.elegido('DESACTUALIZADO') ? 'elegida' : ''}">
+                    <span class="tenue">Desactualizados</span>
+                    <span class="cifra cifra-ambar">#{agentesCtrl.contar('DESACTUALIZADO')}</span>
+                </p:commandLink>
+                <p:commandLink action="#{agentesCtrl.filtrar('SIN_REPORTE')}" process="@this"
+                               update="panelResumen tablaAgentes"
+                               styleClass="resumen #{agentesCtrl.elegido('SIN_REPORTE') ? 'elegida' : ''}">
+                    <span class="tenue">Sin reportar (+24 h)</span>
+                    <span class="cifra cifra-roja">#{agentesCtrl.contar('SIN_REPORTE')}</span>
+                </p:commandLink>
+                <p:commandLink action="#{agentesCtrl.filtrar('SIN_AGENTE')}" process="@this"
+                               update="panelResumen tablaAgentes"
+                               styleClass="resumen #{agentesCtrl.elegido('SIN_AGENTE') ? 'elegida' : ''}">
+                    <span class="tenue">Sin agente (alta manual)</span>
+                    <span class="cifra cifra-gris">#{agentesCtrl.contar('SIN_AGENTE')}</span>
+                </p:commandLink>
+            </p:outputPanel>
+
+            <!-- Filtro -->
+            <p:outputPanel id="panelFiltro" layout="block" styleClass="panel-filtro">
+                <span class="pestana-filtro"><i class="pi pi-filter"></i> Filtro</span>
+                <div class="campos-filtro">
+                    <p:outputLabel for="texto" value="Buscar"/>
+                    <p:inputText id="texto" value="#{agentesCtrl.texto}" maxlength="100"
+                                 placeholder="Hostname, MAC, IP o unidad" autocomplete="off"/>
                 </div>
-                <p>Esta sección todavía no está disponible.</p>
-            </div>
-        </div>
+                <div class="acciones-filtro">
+                    <p:commandButton id="aplicar" value="Aplicar" action="#{agentesCtrl.consultar}"
+                                     process="panelFiltro" update="panelResumen tablaAgentes"
+                                     styleClass="btn btn-primario"/>
+                    <p:commandButton value="Restablecer" action="#{agentesCtrl.limpiar}"
+                                     process="@this" update="panelResumen panelFiltro tablaAgentes"
+                                     resetValues="true" styleClass="btn btn-contorno"/>
+                </div>
+                <p:defaultCommand target="aplicar" scope="panelFiltro"/>
+            </p:outputPanel>
+
+            <!-- Tabla -->
+            <section class="tarjeta tarjeta-tabla">
+                <p:dataTable id="tablaAgentes" value="#{agentesCtrl.equipos}" var="e" styleClass="tabla-lista"
+                             rowKey="#{e.idEquipo}"
+                             rows="25" paginator="true" paginatorPosition="bottom"
+                             paginatorAlwaysVisible="false" rowsPerPageTemplate="25,50,100"
+                             currentPageReportTemplate="Mostrando {startRecord} a {endRecord} de {totalRecords} encontrados"
+                             paginatorTemplate="{FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {RowsPerPageDropdown} {CurrentPageReport}">
+                    <f:facet name="emptyMessage">
+                        <div class="sin-datos"><i class="pi pi-search"></i>No se encontraron datos</div>
+                    </f:facet>
+                    <p:column headerText="Equipo" sortBy="#{e.hostname}">
+                        <h:link outcome="/vista/inventario/detalle-equipo" value="#{e.hostname}"
+                                styleClass="enlace mono" title="Ver ficha del equipo">
+                            <f:param name="id" value="#{e.idEquipo}"/>
+                        </h:link>
+                    </p:column>
+                    <p:column headerText="Unidad" sortBy="#{agentesCtrl.unidad(e)}">
+                        <h:outputText value="#{agentesCtrl.unidad(e)}"/>
+                    </p:column>
+                    <p:column headerText="IP" width="110">
+                        <h:outputText value="#{e.ipLocal}" styleClass="mono"/>
+                    </p:column>
+                    <p:column headerText="Versión del agente" width="150" sortBy="#{agentesCtrl.version(e)}">
+                        <h:outputText value="#{agentesCtrl.version(e)}" styleClass="estado #{agentesCtrl.claseVersion(e)}"/>
+                    </p:column>
+                    <p:column headerText="Sistema operativo">
+                        <h:outputText value="#{e.nombreSo} #{e.versionSo}"/>
+                    </p:column>
+                    <p:column headerText="Registrado" width="130" sortBy="#{e.fechaRegistro}">
+                        <h:outputText value="#{agentesCtrl.fecha(e.fechaRegistro)}" styleClass="tenue"/>
+                    </p:column>
+                    <p:column headerText="Último contacto" width="130" sortBy="#{e.ultimaSenal}">
+                        <h:outputText value="#{agentesCtrl.haceCuanto(e.ultimaSenal)}"
+                                      styleClass="#{agentesCtrl.viejo(e) ? 'cifra-roja' : ''}"
+                                      title="#{agentesCtrl.fecha(e.ultimaSenal)}"/>
+                    </p:column>
+                    <p:column headerText="Estado" width="110" sortBy="#{e.estadoConexion}">
+                        <h:outputText value="#{e.estadoConexion}" styleClass="estado #{agentesCtrl.claseEstado(e)}"/>
+                    </p:column>
+                </p:dataTable>
+            </section>
+        </h:form>
     </ui:define>
+
 </ui:composition>

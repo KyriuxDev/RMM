@@ -5,8 +5,11 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import modelo.Alerta;
+import modelo.Equipo;
 import modelo.Incidencia;
 
 /**
@@ -155,5 +158,37 @@ public class IncidenciasConsultaFacade {
             q.setParameter("hasta", hasta);
         }
         return q.setMaxResults(maximo).getResultList();
+    }
+
+    /** HU-14: equipos activos de los que el usuario es responsable (Equipo.idUsuario). */
+    public List<Equipo> equiposDeResponsable(Integer idUsuario) {
+        return em.createQuery(
+                "SELECT e FROM Equipo e WHERE e.idUsuario.idUsuario = :u AND e.estaActivo = true"
+                + " ORDER BY e.hostname", Equipo.class)
+                .setParameter("u", idUsuario)
+                .getResultList();
+    }
+
+    /** HU-14: alertas "Activa" por equipo, de los equipos de un responsable (idEquipo → cuántas). */
+    public Map<Integer, Long> alertasActivasPorEquipo(Integer idUsuario) {
+        return contar("SELECT a.idEquipo.idEquipo, COUNT(a) FROM Alerta a"
+                + " WHERE a.idEquipo.idUsuario.idUsuario = :u AND UPPER(a.estado) = 'ACTIVA'"
+                + " GROUP BY a.idEquipo.idEquipo", idUsuario);
+    }
+
+    /** HU-14: incidencias pendientes (Abierta o EnProceso) por equipo, de los equipos de un responsable. */
+    public Map<Integer, Long> incidenciasPendientesPorEquipo(Integer idUsuario) {
+        return contar("SELECT i.idEquipo.idEquipo, COUNT(i) FROM Incidencia i"
+                + " WHERE i.idEquipo.idUsuario.idUsuario = :u"
+                + " AND UPPER(i.estado) IN ('ABIERTA', 'ENPROCESO', 'EN PROCESO', 'EN_PROCESO')"
+                + " GROUP BY i.idEquipo.idEquipo", idUsuario);
+    }
+
+    private Map<Integer, Long> contar(String jpql, Integer idUsuario) {
+        Map<Integer, Long> m = new HashMap<>();
+        for (Object[] f : em.createQuery(jpql, Object[].class).setParameter("u", idUsuario).getResultList()) {
+            m.put((Integer) f[0], ((Number) f[1]).longValue());
+        }
+        return m;
     }
 }

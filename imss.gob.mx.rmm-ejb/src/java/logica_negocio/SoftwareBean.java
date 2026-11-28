@@ -45,6 +45,9 @@ public class SoftwareBean {
     @EJB
     private CatalogoSoftwareFacade facade;
 
+    @EJB
+    private IngestaBean ingestaBean;
+
     /** Catálogo agrupado por nombre de software (un renglón por software). */
     public List<FilaSoftware> catalogo() {
         Map<String, List<Software>> porNombre = agrupar(facade.softwareEquiposActivos());
@@ -66,7 +69,12 @@ public class SoftwareBean {
         if (nombre == null || nombre.isBlank()) {
             throw new Excepciones("Seleccione un software");
         }
-        return facade.marcarAutorizado(nombre.trim(), autorizado);
+        int n = facade.marcarAutorizado(nombre.trim(), autorizado);
+        if (Boolean.FALSE.equals(autorizado)) {
+            // HU-4: riesgo de seguridad en los equipos que lo tienen
+            ingestaBean.alertarSoftwareNoAutorizado(nombre.trim());
+        }
+        return n;
     }
 
     /** Recalcula Software.actualizado contra la versión más reciente del parque. */

@@ -116,3 +116,6 @@
     .act-cuerpo { grid-column: 1 / -1; }
     .act-accion { grid-column: 1 / -1; }
 }
+
+/* HU-14: Equipos a mi cargo */
+.act-equipos { margin-top: 24px; }

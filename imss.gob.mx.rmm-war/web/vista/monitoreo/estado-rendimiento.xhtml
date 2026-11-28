@@ -140,20 +140,19 @@
                                       styleClass="estado #{monitoreoCtrl.claseEstado(f.equipo)}"/>
                     </p:column>
                     <p:column headerText="CPU" width="130" sortBy="#{f.cpu}">
-                        <div class="uso #{monitoreoCtrl.claseUso(f.cpu)}">
+                        <div class="uso #{monitoreoCtrl.semaforo(f.cpu, f.umbralCpu)}" title="#{monitoreoCtrl.textoUmbral(f.umbralCpu)}">
                             <span class="barra"><span class="relleno" style="width: #{monitoreoCtrl.ancho(f.cpu)}%"></span></span>
                             <span class="valor">#{monitoreoCtrl.porcentaje(f.cpu)}</span>
                         </div>
                     </p:column>
                     <p:column headerText="RAM" width="130" sortBy="#{f.ram}">
-                        <div class="uso #{monitoreoCtrl.claseUso(f.ram)}"
-                             title="#{f.ramUsadaGb} de #{f.ramTotalGb} GB">
+                        <div class="uso #{monitoreoCtrl.semaforo(f.ram, f.umbralRam)}" title="#{f.ramUsadaGb} de #{f.ramTotalGb} GB · #{monitoreoCtrl.textoUmbral(f.umbralRam)}">
                             <span class="barra"><span class="relleno" style="width: #{monitoreoCtrl.ancho(f.ram)}%"></span></span>
                             <span class="valor">#{monitoreoCtrl.porcentaje(f.ram)}</span>
                         </div>
                     </p:column>
                     <p:column headerText="Disco" width="130" sortBy="#{f.disco}">
-                        <div class="uso #{monitoreoCtrl.claseUso(f.disco)}" title="Partición más llena: #{f.particionMasLlena}">
+                        <div class="uso #{monitoreoCtrl.semaforo(f.disco, f.umbralDisco)}" title="Partición más llena: #{f.particionMasLlena} · #{monitoreoCtrl.textoUmbral(f.umbralDisco)}">
                             <span class="barra"><span class="relleno" style="width: #{monitoreoCtrl.ancho(f.disco)}%"></span></span>
                             <span class="valor">#{monitoreoCtrl.porcentaje(f.disco)}</span>
                         </div>

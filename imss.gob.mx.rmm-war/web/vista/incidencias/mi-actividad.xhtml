@@ -12,7 +12,9 @@
          ordenadas por prioridad. "Iniciar atención" las pasa a En proceso y
          "Marcar resuelta" las cierra. Los botones recargan la página completa
          (ajax="false") para que la pastilla "N pendientes" del título se actualice.
-         El hostname abre su Historial por equipo (HU-6) con ?id=N. -->
+         El hostname abre su Historial por equipo (HU-6) con ?id=N.
+         Abajo, "Equipos a mi cargo": equipos de los que el usuario es responsable,
+         con su conexión, alertas activas e incidencias pendientes. -->
     <ui:param name="seccion" value="incidencias"/>
     <ui:param name="subseccion" value="mi-actividad"/>
     <ui:param name="migaSeccion" value="Incidencias"/>
@@ -79,6 +81,49 @@
                 <i class="pi pi-check-circle"></i>
                 No tienes incidencias pendientes
             </h:panelGroup>
+
+            <!-- HU-14: equipos asignados (el usuario es su responsable) -->
+            <section class="tarjeta tarjeta-tabla act-equipos">
+                <div class="tarjeta-titulo">
+                    <h2>Equipos a mi cargo</h2>
+                    <span class="tenue">Primero los que necesitan atención</span>
+                </div>
+                <p:dataTable value="#{miActividadCtrl.equipos}" var="q" styleClass="tabla-lista"
+                             rowKey="#{q.equipo.idEquipo}"
+                             rows="15" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                             currentPageReportTemplate="Mostrando {startRecord} a {endRecord} de {totalRecords}"
+                             paginatorTemplate="{PreviousPageLink} {PageLinks} {NextPageLink} {CurrentPageReport}">
+                    <f:facet name="emptyMessage">
+                        <div class="sin-datos"><i class="pi pi-desktop"></i>No eres responsable de ningún equipo</div>
+                    </f:facet>
+                    <p:column headerText="Equipo" sortBy="#{q.equipo.hostname}">
+                        <h:link outcome="/vista/inventario/detalle-equipo" value="#{q.equipo.hostname}"
+                                styleClass="enlace mono" title="Ver ficha del equipo">
+                            <f:param name="id" value="#{q.equipo.idEquipo}"/>
+                        </h:link>
+                    </p:column>
+                    <p:column headerText="IP" width="120">
+                        <h:outputText value="#{q.equipo.ipLocal}" styleClass="mono"/>
+                    </p:column>
+                    <p:column headerText="Unidad" sortBy="#{miActividadCtrl.unidadEquipo(q.equipo)}">
+                        <h:outputText value="#{miActividadCtrl.unidadEquipo(q.equipo)}"/>
+                    </p:column>
+                    <p:column headerText="Conexión" width="120" sortBy="#{q.equipo.estadoConexion}">
+                        <h:outputText value="#{q.equipo.estadoConexion}"
+                                      styleClass="estado #{miActividadCtrl.claseConexion(q.equipo)}"/>
+                    </p:column>
+                    <p:column headerText="Alertas activas" width="120" styleClass="col-numero" sortBy="#{q.alertasActivas}">
+                        <h:outputText value="#{q.alertasActivas}" styleClass="#{q.alertasActivas gt 0 ? 'cifra-ambar' : 'tenue'}"/>
+                    </p:column>
+                    <p:column headerText="Incidencias pendientes" width="160" styleClass="col-numero" sortBy="#{q.incidenciasPendientes}">
+                        <h:link outcome="/vista/incidencias/historial-equipo" value="#{q.incidenciasPendientes}"
+                                styleClass="#{q.incidenciasPendientes gt 0 ? 'enlace cifra-roja' : 'tenue'}"
+                                title="Ver historial del equipo">
+                            <f:param name="id" value="#{q.equipo.idEquipo}"/>
+                        </h:link>
+                    </p:column>
+                </p:dataTable>
+            </section>
         </h:form>
     </ui:define>
 </ui:composition>

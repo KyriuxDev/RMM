@@ -15,7 +15,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import logica_negocio.IncidenciasBean;
+import logica_negocio.IncidenciasBean.EquipoAsignado;
 import modelo.Area;
+import modelo.Equipo;
 import modelo.Incidencia;
 
 /**
@@ -50,6 +52,7 @@ public class MiActividadController implements Serializable {
     private AuthController authCtrl;
 
     private List<Incidencia> incidencias = Collections.emptyList();
+    private List<EquipoAsignado> equipos = Collections.emptyList();
 
     @PostConstruct
     public void init() {
@@ -63,6 +66,11 @@ public class MiActividadController implements Serializable {
         } catch (Excepciones e) {
             incidencias = Collections.emptyList();
             Mensajes.error("No se pudo consultar su actividad", e.getMessage());
+        }
+        try {
+            equipos = incidenciasBean.misEquipos(idUsuario());
+        } catch (Excepciones e) {
+            equipos = Collections.emptyList();
         }
     }
 
@@ -105,6 +113,27 @@ public class MiActividadController implements Serializable {
 
     public List<Incidencia> getIncidencias() {
         return incidencias;
+    }
+
+    /** HU-14: equipos de los que el usuario es responsable. */
+    public List<EquipoAsignado> getEquipos() {
+        return equipos;
+    }
+
+    public boolean isHayEquipos() {
+        return !equipos.isEmpty();
+    }
+
+    /** Pastilla de estado de conexión, con las mismas clases que el inventario. */
+    public String claseConexion(Equipo e) {
+        String s = e.getEstadoConexion();
+        return "ONLINE".equals(s) ? "estado-activo" : "ALERTA".equals(s) ? "estado-alerta" : "";
+    }
+
+    /** "HGZ 1 OAXACA": unidad del equipo. */
+    public String unidadEquipo(Equipo e) {
+        Area a = e.getIdArea();
+        return a == null || a.getIdUnidadHomologada() == null ? "Sin área asignada" : a.getIdUnidadHomologada().getNombre();
     }
 
     public boolean isHayIncidencias() {

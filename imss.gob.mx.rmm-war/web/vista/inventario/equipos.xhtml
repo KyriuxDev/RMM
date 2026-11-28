@@ -29,6 +29,7 @@
 
     <ui:define name="estilos">
         <h:outputStylesheet library="css" name="comun/formularios.css"/>
+        <h:outputStylesheet library="css" name="inventario/equipos.css"/>
     </ui:define>
 
     <ui:define name="accionesEncabezado">
@@ -44,31 +45,31 @@
             <!-- Resumen: clic en una tarjeta filtra por ese estado -->
             <p:outputPanel id="panelResumen" layout="block" styleClass="resumen-grid">
                 <p:commandLink action="#{equiposCtrl.filtrarEstado('')}" process="@this"
-                               update="panelResumen panelFiltro tablaEquipos"
+                               update="panelResumen panelFiltro panelEquipos"
                                styleClass="resumen #{equiposCtrl.elegido('') ? 'elegida' : ''}">
                     <span class="tenue">Total</span>
                     <span class="cifra">#{equiposCtrl.contar('')}</span>
                 </p:commandLink>
                 <p:commandLink action="#{equiposCtrl.filtrarEstado('ONLINE')}" process="@this"
-                               update="panelResumen panelFiltro tablaEquipos"
+                               update="panelResumen panelFiltro panelEquipos"
                                styleClass="resumen #{equiposCtrl.elegido('ONLINE') ? 'elegida' : ''}">
                     <span class="tenue">En línea</span>
                     <span class="cifra cifra-verde">#{equiposCtrl.contar('ONLINE')}</span>
                 </p:commandLink>
                 <p:commandLink action="#{equiposCtrl.filtrarEstado('OFFLINE')}" process="@this"
-                               update="panelResumen panelFiltro tablaEquipos"
+                               update="panelResumen panelFiltro panelEquipos"
                                styleClass="resumen #{equiposCtrl.elegido('OFFLINE') ? 'elegida' : ''}">
                     <span class="tenue">Sin conexión</span>
                     <span class="cifra cifra-gris">#{equiposCtrl.contar('OFFLINE')}</span>
                 </p:commandLink>
                 <p:commandLink action="#{equiposCtrl.filtrarEstado('ALERTA')}" process="@this"
-                               update="panelResumen panelFiltro tablaEquipos"
+                               update="panelResumen panelFiltro panelEquipos"
                                styleClass="resumen #{equiposCtrl.elegido('ALERTA') ? 'elegida' : ''}">
                     <span class="tenue">Con alerta</span>
                     <span class="cifra cifra-ambar">#{equiposCtrl.contar('ALERTA')}</span>
                 </p:commandLink>
                 <p:commandLink action="#{equiposCtrl.filtrarEstado('INACTIVO')}" process="@this"
-                               update="panelResumen panelFiltro tablaEquipos"
+                               update="panelResumen panelFiltro panelEquipos"
                                styleClass="resumen #{equiposCtrl.elegido('INACTIVO') ? 'elegida' : ''}">
                     <span class="tenue">Dados de baja</span>
                     <span class="cifra cifra-roja">#{equiposCtrl.contar('INACTIVO')}</span>
@@ -83,13 +84,40 @@
                     <p:inputText id="texto" value="#{equiposCtrl.texto}" maxlength="100"
                                  placeholder="Hostname, MAC, IP, unidad o área" autocomplete="off"/>
 
-                    <p:outputLabel for="hospital" value="Unidad"/>
-                    <p:selectOneMenu id="hospital" value="#{equiposCtrl.idUnidadHomologada}"
-                                     filter="true" filterMatchMode="contains">
+                    <!-- HU-11: tipo → subtipo → unidades (cada uno acota al siguiente) -->
+                    <p:outputLabel for="tipo" value="Tipo de unidad"/>
+                    <p:selectOneMenu id="tipo" value="#{equiposCtrl.tipoUnidad}">
                         <f:selectItem itemLabel="Todos" itemValue="#{null}" noSelectionOption="true"/>
-                        <f:selectItems value="#{equiposCtrl.hospitales}" var="h"
-                                       itemValue="#{h.idUnidadHomologada}" itemLabel="#{h.nombre}"/>
+                        <f:selectItems value="#{equiposCtrl.tipos}" var="tp"
+                                       itemValue="#{tp}" itemLabel="#{equiposCtrl.etiqueta(tp)}"/>
+                        <p:ajax listener="#{equiposCtrl.cambioTipo}" process="@this"
+                                update="subtipo unidades"/>
                     </p:selectOneMenu>
+
+                    <p:outputLabel for="subtipo" value="Subtipo"/>
+                    <p:selectOneMenu id="subtipo" value="#{equiposCtrl.subtipoUnidad}">
+                        <f:selectItem itemLabel="Todos" itemValue="#{null}" noSelectionOption="true"/>
+                        <f:selectItems value="#{equiposCtrl.subtipos}" var="st"
+                                       itemValue="#{st}" itemLabel="#{equiposCtrl.etiqueta(st)}"/>
+                        <p:ajax listener="#{equiposCtrl.cambioSubtipo}" process="@this tipo"
+                                update="unidades"/>
+                    </p:selectOneMenu>
+
+                    <p:outputLabel for="unidades" value="Unidades"/>
+                    <p:selectCheckboxMenu id="unidades" value="#{equiposCtrl.unidades}" multiple="true"
+                                          filter="true" filterMatchMode="contains" emptyLabel="Todas"
+                                          updateLabel="true" scrollHeight="260">
+                        <f:converter converterId="jakarta.faces.Short"/>
+                        <f:selectItems value="#{equiposCtrl.opcionesUnidad}" var="h"
+                                       itemValue="#{h.idUnidadHomologada}" itemLabel="#{h.nombre}"/>
+                    </p:selectCheckboxMenu>
+
+                    <p:outputLabel for="agrupar" value="Agrupar por"/>
+                    <p:selectOneButton id="agrupar" value="#{equiposCtrl.agrupar}">
+                        <f:selectItem itemLabel="Sin agrupar" itemValue=""/>
+                        <f:selectItem itemLabel="Unidad" itemValue="UNIDAD"/>
+                        <f:selectItem itemLabel="Tipo de unidad" itemValue="TIPO"/>
+                    </p:selectOneButton>
 
                     <p:outputLabel for="estado" value="Estado"/>
                     <p:selectOneButton id="estado" value="#{equiposCtrl.estado}" styleClass="ancho-completo">
@@ -102,62 +130,125 @@
                 </div>
                 <div class="acciones-filtro">
                     <p:commandButton id="aplicar" value="Aplicar" action="#{equiposCtrl.consultarInventario}"
-                                     process="panelFiltro" update="panelResumen tablaEquipos"
+                                     process="panelFiltro" update="panelResumen panelEquipos"
                                      styleClass="btn btn-primario"/>
                     <p:commandButton value="Restablecer" action="#{equiposCtrl.limpiarFiltros}"
-                                     process="@this" update="panelResumen panelFiltro tablaEquipos"
+                                     process="@this" update="panelResumen panelFiltro panelEquipos"
                                      resetValues="true" styleClass="btn btn-contorno"/>
                 </div>
                 <p:defaultCommand target="aplicar" scope="panelFiltro"/>
             </p:outputPanel>
 
-            <!-- Tabla -->
-            <section class="tarjeta tarjeta-tabla">
-                <p:dataTable id="tablaEquipos" value="#{equiposCtrl.equipos}" var="e" styleClass="tabla-lista"
-                             rows="25" paginator="true" paginatorPosition="bottom"
-                             paginatorAlwaysVisible="false" rowsPerPageTemplate="25,50,100"
-                             rowStyleClass="#{e.estaActivo ? '' : 'fila-inactiva'}"
-                             currentPageReportTemplate="Mostrando {startRecord} a {endRecord} de {totalRecords} encontrados"
-                             paginatorTemplate="{FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {RowsPerPageDropdown} {CurrentPageReport}">
-                    <f:facet name="emptyMessage">
-                        <div class="sin-datos"><i class="pi pi-search"></i>No se encontraron datos</div>
-                    </f:facet>
-                    <p:column headerText="Hostname" sortBy="#{e.hostname}">
-                        <h:link outcome="/vista/inventario/detalle-equipo" value="#{e.hostname}"
-                                styleClass="enlace mono" title="Ver ficha del equipo">
-                            <f:param name="id" value="#{e.idEquipo}"/>
-                        </h:link>
-                    </p:column>
-                    <p:column headerText="IP" width="110">
-                        <h:outputText value="#{e.ipLocal}" styleClass="mono"/>
-                    </p:column>
-                    <p:column headerText="MAC" width="140">
-                        <h:outputText value="#{e.direccionMac}" styleClass="mono"/>
-                    </p:column>
-                    <p:column headerText="Sistema operativo">
-                        <h:outputText value="#{e.nombreSo} #{e.versionSo}"/>
-                    </p:column>
-                    <p:column headerText="Unidad" sortBy="#{equiposCtrl.hospital(e)}">
-                        <h:outputText value="#{equiposCtrl.hospital(e)}"/>
-                    </p:column>
-                    <p:column headerText="Área">
-                        <h:outputText value="#{equiposCtrl.area(e)}"/>
-                    </p:column>
-                    <p:column headerText="Responsable">
-                        <h:outputText value="#{e.idUsuario.nombre}" rendered="#{not empty e.idUsuario}"/>
-                    </p:column>
-                    <p:column headerText="Estado" width="120" sortBy="#{e.estadoConexion}">
-                        <h:outputText value="#{e.estadoConexion}" styleClass="estado #{equiposCtrl.claseEstado(e)}"
-                                      title="#{e.estaActivo ? '' : 'Baja: ' += e.motivoBaja}"/>
-                    </p:column>
-                    <p:column headerText="Acciones" styleClass="col-acciones">
-                        <h:link outcome="/vista/inventario/alta-equipo" value="Editar" rendered="#{e.estaActivo}"
-                                styleClass="accion" title="Editar o dar de baja">
-                            <f:param name="id" value="#{e.idEquipo}"/>
-                        </h:link>
-                    </p:column>
-                </p:dataTable>
-            </section>
+            <p:outputPanel id="panelEquipos" layout="block">
+                <h:panelGroup layout="block" rendered="#{not equiposCtrl.agrupado}">
+                <!-- Tabla -->
+                <section class="tarjeta tarjeta-tabla">
+                    <p:dataTable id="tablaEquipos" value="#{equiposCtrl.equipos}" var="e" styleClass="tabla-lista"
+                                 rows="25" paginator="true" paginatorPosition="bottom"
+                                 paginatorAlwaysVisible="false" rowsPerPageTemplate="25,50,100"
+                                 rowStyleClass="#{e.estaActivo ? '' : 'fila-inactiva'}"
+                                 currentPageReportTemplate="Mostrando {startRecord} a {endRecord} de {totalRecords} encontrados"
+                                 paginatorTemplate="{FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {RowsPerPageDropdown} {CurrentPageReport}">
+                        <f:facet name="emptyMessage">
+                            <div class="sin-datos"><i class="pi pi-search"></i>No se encontraron datos</div>
+                        </f:facet>
+                        <p:column headerText="Hostname" sortBy="#{e.hostname}">
+                            <h:link outcome="/vista/inventario/detalle-equipo" value="#{e.hostname}"
+                                    styleClass="enlace mono" title="Ver ficha del equipo">
+                                <f:param name="id" value="#{e.idEquipo}"/>
+                            </h:link>
+                        </p:column>
+                        <p:column headerText="IP" width="110">
+                            <h:outputText value="#{e.ipLocal}" styleClass="mono"/>
+                        </p:column>
+                        <p:column headerText="MAC" width="140">
+                            <h:outputText value="#{e.direccionMac}" styleClass="mono"/>
+                        </p:column>
+                        <p:column headerText="Sistema operativo">
+                            <h:outputText value="#{e.nombreSo} #{e.versionSo}"/>
+                        </p:column>
+                        <p:column headerText="Unidad" sortBy="#{equiposCtrl.hospital(e)}">
+                            <h:outputText value="#{equiposCtrl.hospital(e)}"/>
+                        </p:column>
+                        <p:column headerText="Área">
+                            <h:outputText value="#{equiposCtrl.area(e)}"/>
+                        </p:column>
+                        <p:column headerText="Responsable">
+                            <h:outputText value="#{e.idUsuario.nombre}" rendered="#{not empty e.idUsuario}"/>
+                        </p:column>
+                        <p:column headerText="Estado" width="120" sortBy="#{e.estadoConexion}">
+                            <h:outputText value="#{e.estadoConexion}" styleClass="estado #{equiposCtrl.claseEstado(e)}"
+                                          title="#{e.estaActivo ? '' : 'Baja: ' += e.motivoBaja}"/>
+                        </p:column>
+                        <p:column headerText="Acciones" styleClass="col-acciones">
+                            <h:link outcome="/vista/inventario/alta-equipo" value="Editar" rendered="#{e.estaActivo}"
+                                    styleClass="accion" title="Editar o dar de baja">
+                                <f:param name="id" value="#{e.idEquipo}"/>
+                            </h:link>
+                        </p:column>
+                    </p:dataTable>
+                </section>
+                </h:panelGroup>
+
+                <!-- HU-11: vista agrupada (un panel por unidad o por tipo de unidad, con sus totales) -->
+                <h:panelGroup layout="block" styleClass="grupos-equipos" rendered="#{equiposCtrl.agrupado}">
+                    <h:panelGroup layout="block" styleClass="tarjeta sin-datos" rendered="#{empty equiposCtrl.grupos}">
+                        <i class="pi pi-search"></i>No se encontraron datos
+                    </h:panelGroup>
+                    <ui:repeat value="#{equiposCtrl.grupos}" var="g" varStatus="st">
+                        <p:panel toggleable="true" collapsed="#{not st.first}" styleClass="tarjeta grupo-equipos">
+                            <f:facet name="header">
+                                <span class="grupo-nombre">#{g.nombre}</span>
+                                <span class="grupo-detalle tenue">#{g.detalle}</span>
+                                <span class="grupo-cifras">
+                                    <strong>#{g.total}</strong> equipos ·
+                                    <span class="cifra-verde">#{g.enLinea} en línea</span> ·
+                                    <span class="cifra-ambar">#{g.conAlerta} con alerta</span> ·
+                                    <span class="cifra-gris">#{g.sinConexion} sin conexión</span>
+                                </span>
+                            </f:facet>
+                            <p:dataTable value="#{g.equipos}" var="e" styleClass="tabla-lista" rowKey="#{e.idEquipo}"
+                                         rows="25" paginator="true" paginatorPosition="bottom"
+                                         paginatorAlwaysVisible="false"
+                                         rowStyleClass="#{e.estaActivo ? '' : 'fila-inactiva'}"
+                                         paginatorTemplate="{PreviousPageLink} {PageLinks} {NextPageLink} {CurrentPageReport}"
+                                         currentPageReportTemplate="{startRecord} a {endRecord} de {totalRecords}">
+                                <p:column headerText="Hostname" sortBy="#{e.hostname}">
+                                    <h:link outcome="/vista/inventario/detalle-equipo" value="#{e.hostname}"
+                                            styleClass="enlace mono" title="Ver ficha del equipo">
+                                        <f:param name="id" value="#{e.idEquipo}"/>
+                                    </h:link>
+                                </p:column>
+                                <p:column headerText="IP" width="110">
+                                    <h:outputText value="#{e.ipLocal}" styleClass="mono"/>
+                                </p:column>
+                                <p:column headerText="Sistema operativo">
+                                    <h:outputText value="#{e.nombreSo} #{e.versionSo}"/>
+                                </p:column>
+                                <p:column headerText="Unidad" rendered="#{equiposCtrl.agrupar eq 'TIPO'}"
+                                          sortBy="#{equiposCtrl.hospital(e)}">
+                                    <h:outputText value="#{equiposCtrl.hospital(e)}"/>
+                                </p:column>
+                                <p:column headerText="Área">
+                                    <h:outputText value="#{equiposCtrl.area(e)}"/>
+                                </p:column>
+                                <p:column headerText="Responsable">
+                                    <h:outputText value="#{e.idUsuario.nombre}" rendered="#{not empty e.idUsuario}"/>
+                                </p:column>
+                                <p:column headerText="Estado" width="120" sortBy="#{e.estadoConexion}">
+                                    <h:outputText value="#{e.estadoConexion}" styleClass="estado #{equiposCtrl.claseEstado(e)}"/>
+                                </p:column>
+                                <p:column headerText="Acciones" styleClass="col-acciones">
+                                    <h:link outcome="/vista/inventario/alta-equipo" value="Editar" rendered="#{e.estaActivo}"
+                                            styleClass="accion" title="Editar o dar de baja">
+                                        <f:param name="id" value="#{e.idEquipo}"/>
+                                    </h:link>
+                                </p:column>
+                            </p:dataTable>
+                        </p:panel>
+                    </ui:repeat>
+                </h:panelGroup>
+            </p:outputPanel>
         </h:form>
     </ui:define>
 

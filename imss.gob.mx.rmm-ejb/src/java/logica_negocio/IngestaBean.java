@@ -4,12 +4,12 @@ import acceso_datos.EquipoFacade;
 import acceso_datos.IngestaFacade;
 import excepciones.Excepciones;
 import ingesta.ConfigAgente;
+import ingesta.HardwareAgente;
 import ingesta.InventarioAgente;
 import ingesta.ParticionAgente;
 import ingesta.PerifericoAgente;
 import ingesta.RegistroAgente;
 import ingesta.RespuestaIngesta;
-import ingesta.SeguridadAgente;
 import ingesta.SoftwareAgente;
 import ingesta.TelemetriaAgente;
 import jakarta.ejb.EJB;
@@ -60,9 +60,23 @@ public class IngestaBean {
         return Integer.getInteger("rmm.agente.intervaloSeg", 60);
     }
 
+    /** Versión del agente que se distribuye; los que reportan otra salen como desactualizados. */
+    public static String versionAgenteActual() {
+        return System.getProperty("rmm.agente.versionActual", "1.1.0");
+    }
+
     /** Cada cuántos minutos manda inventario de software y periféricos. */
     public static int intervaloInventarioMin() {
         return Integer.getInteger("rmm.agente.inventarioMin", 1440);
+    }
+
+    /**
+     * HU-4: cuántos segundos debe sostenerse el uso alto de CPU o RAM para generar
+     * alerta (evita falsas alarmas por picos de un momento). El disco no lo usa:
+     * un disco lleno no es un pico.
+     */
+    public static int persistenciaUsoSeg() {
+        return Integer.getInteger("rmm.alertas.persistenciaSeg", 180);
     }
 
     /** Intervalos sin señal para considerar al equipo OFFLINE (como nodata() de Zabbix). */
@@ -152,8 +166,13 @@ public class IngestaBean {
         }
         equipo.setHostname(hostname);
         equipo.setIpLocal(recortar(datos.ipLocal, 45));
+        // La unidad (área) sale de la red de su IP; nunca cambia una que ya asignó alguien
+        asignarAreaPorIp(equipo);
         equipo.setNombreSo(recortar(datos.nombreSo, 255));
         equipo.setVersionSo(recortar(datos.versionSo, 255));
+        if (datos.versionAgente != null) {
+            equipo.setVersionAgente(recortar(datos.versionAgente, 20));
+        }
 
         // 2: create(modeloCpu, nucleosCpu, totalRamGb, capacidadDiscoGb) — composición
         Hardware hw = equipo.getHardware();
@@ -162,12 +181,8 @@ public class IngestaBean {
             hw.setIdEquipo(equipo);
             equipo.setHardware(hw);
         }
-        hw.setModeloCpu(recortar(datos.modeloCpu, 255));
-        hw.setNucleosCpu(datos.nucleosCpu);
-        hw.setHilosCpu(datos.hilosCpu);
-        hw.setTotalRamGb(redondear(datos.totalRamGb));
-        hw.setModeloPlacaBase(recortar(datos.modeloPlacaBase, 255));
-        hw.setCapacidadDiscoGb(redondear(datos.capacidadDiscoGb));
+        aplicarHardware(hw, datos.modeloCpu, datos.nucleosCpu, datos.hilosCpu,
+                datos.totalRamGb, datos.modeloPlacaBase, datos.capacidadDiscoGb);
 
         if (nuevo) {
             equipoFacade.create(equipo);   // el hardware se inserta en cascada
@@ -202,6 +217,8 @@ public class IngestaBean {
         if (t.ipLocal != null) {
             equipo.setIpLocal(recortar(t.ipLocal, 45));
         }
+        // Equipos registrados antes de la tabla de redes: toman su unidad aquí
+        asignarAreaPorIp(equipo);
         // Quién está usando el equipo (null = nadie con sesión abierta)
         equipo.setUsuarioSesion(recortar(t.usuarioSesion, 100));
 
@@ -252,12 +269,22 @@ public class IngestaBean {
 
         int alertas = 0;
         boolean excedido = false;
+        List<Informe> anteriores = null;   // se consultan sólo si hace falta
         for (Map.Entry<String, UmbralAlerta> e : umbralesQueAplican(equipo).entrySet()) {
             String recurso = e.getKey();
             UmbralAlerta umbral = e.getValue();
             Double valor = uso.get(recurso);
             if (valor == null || valor < umbral.getValorUmbral()) {
                 continue;
+            }
+            // HU-4: CPU y RAM sólo cuentan si el uso alto se sostiene (no es un pico)
+            if (!"DISCO".equals(recurso)) {
+                if (anteriores == null) {
+                    anteriores = ingestaFacade.informesAnteriores(equipo, fechaCaptura, capturasPersistencia() - 1);
+                }
+                if (!sostenido(recurso, umbral.getValorUmbral(), anteriores, totalRam, fechaCaptura)) {
+                    continue;
+                }
             }
             excedido = true;
             // 4–6 (iteración 3): la alerta se crea una sola vez mientras siga "Activa"
@@ -300,6 +327,9 @@ public class IngestaBean {
             throw new Excepciones(ERR_DATOS, "Faltan los datos del inventario");
         }
         Equipo equipo = equipoActivo(inv.mac);
+
+        // HU-8: hardware y sistema operativo actuales (registra cambios sin reiniciar el agente)
+        actualizarHardware(equipo, inv.hardware);
 
         // Software: la llave es el nombre
         Map<String, Software> actuales = new HashMap<>();
@@ -355,26 +385,27 @@ public class IngestaBean {
         }
         perActuales.values().forEach(ingestaFacade::eliminar);   // desconectado
 
-        // HU-4: riesgo de seguridad (antivirus / firewall apagados)
-        revisarSeguridad(equipo, inv.seguridad);
+        // HU-4: riesgo de seguridad (antivirus apagado o software no autorizado)
+        revisarSeguridad(equipo,
+                inv.seguridad == null ? null : inv.seguridad.antivirusActivo,
+                inv.seguridad == null ? null : inv.seguridad.antivirusNombre);
     }
 
     /**
-     * Genera una alerta "RiesgoSeguridad" si el agente confirmó que el
-     * antivirus o el firewall están apagados. Solo un false genera alerta;
-     * null (no se pudo saber) se ignora. Una sola alerta activa por equipo:
-     * mientras siga "Activa" no se repite en cada inventario.
+     * HU-4: alerta "RiesgoSeguridad" si el agente confirmó que el antivirus está
+     * apagado o no hay, o si el equipo tiene software marcado como no autorizado.
+     * El firewall de Windows NO cuenta: por política del IMSS está desactivado en
+     * todos los equipos (el agente lo sigue reportando, pero se ignora).
+     * Una sola alerta activa por equipo: mientras siga "Activa" no se repite.
      *
-     * Gravedad: Critica si falta el antivirus (dispara el correo de HU-15),
-     * Advertencia si solo es el firewall.
+     * Gravedad: Critica si falta el antivirus; Advertencia si sólo es software.
+     *
+     * @param antivirusActivo false = confirmado apagado; null = no se sabe (no alerta)
      */
-    private void revisarSeguridad(Equipo equipo, SeguridadAgente seg) {
-        if (seg == null) {
-            return;
-        }
-        boolean sinAntivirus = Boolean.FALSE.equals(seg.antivirusActivo);
-        boolean sinFirewall = Boolean.FALSE.equals(seg.firewallActivo);
-        if (!sinAntivirus && !sinFirewall) {
+    public void revisarSeguridad(Equipo equipo, Boolean antivirusActivo, String antivirusNombre) {
+        boolean sinAntivirus = Boolean.FALSE.equals(antivirusActivo);
+        List<String> noAutorizado = ingestaFacade.softwareNoAutorizado(equipo);
+        if (!sinAntivirus && noAutorizado.isEmpty()) {
             return;
         }
         if (ingestaFacade.existeAlertaActivaSinUmbral(equipo, TIPO_RIESGO_SEGURIDAD)) {
@@ -382,11 +413,13 @@ public class IngestaBean {
         }
         List<String> problemas = new ArrayList<>();
         if (sinAntivirus) {
-            problemas.add(seg.antivirusNombre == null || seg.antivirusNombre.isBlank()
-                    ? "sin antivirus" : "antivirus desactivado (" + seg.antivirusNombre.trim() + ")");
+            problemas.add(antivirusNombre == null || antivirusNombre.isBlank()
+                    ? "sin antivirus" : "antivirus desactivado (" + antivirusNombre.trim() + ")");
         }
-        if (sinFirewall) {
-            problemas.add("firewall desactivado");
+        if (!noAutorizado.isEmpty()) {
+            String lista = String.join(", ", noAutorizado.subList(0, Math.min(3, noAutorizado.size())))
+                    + (noAutorizado.size() > 3 ? " y " + (noAutorizado.size() - 3) + " más" : "");
+            problemas.add("software no autorizado (" + lista + ")");
         }
         Alerta a = new Alerta();
         a.setIdEquipo(equipo);
@@ -399,6 +432,16 @@ public class IngestaBean {
         a.setEstado(ESTADO_ALERTA_ACTIVA);
         ingestaFacade.crearAlerta(a);
         alertaGenerada.fire(new AlertaGenerada(a));
+    }
+
+    /**
+     * HU-4/HU-8: al marcar un software como no autorizado, avisa en los equipos
+     * que lo tienen (sin esperar al siguiente inventario del agente).
+     */
+    public void alertarSoftwareNoAutorizado(String nombre) {
+        for (Equipo e : ingestaFacade.equiposConSoftware(nombre)) {
+            revisarSeguridad(e, null, null);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -481,9 +524,29 @@ public class IngestaBean {
      * al equipo: EQUIPO > AREA > UNIDAD > CLASIFICACION > GLOBAL (HU-3).
      */
     private Map<String, UmbralAlerta> umbralesQueAplican(Equipo equipo) {
+        return umbralesQueAplican(equipo, ingestaFacade.umbralesActivos());
+    }
+
+    /** Umbrales activos (para calcular los de muchos equipos con una sola consulta). */
+    public List<UmbralAlerta> umbralesActivos() {
+        return ingestaFacade.umbralesActivos();
+    }
+
+    /**
+     * HU-2: valor del umbral (porcentaje) que aplica a un equipo por recurso:
+     * "CPU", "RAM" y "DISCO". Misma regla que las alertas (gana el más específico),
+     * así el semáforo de monitoreo y las alertas siempre coinciden.
+     */
+    public Map<String, Double> valoresUmbral(Equipo equipo, List<UmbralAlerta> activos) {
+        Map<String, Double> r = new HashMap<>();
+        umbralesQueAplican(equipo, activos).forEach((recurso, u) -> r.put(recurso, u.getValorUmbral()));
+        return r;
+    }
+
+    private Map<String, UmbralAlerta> umbralesQueAplican(Equipo equipo, List<UmbralAlerta> activos) {
         Map<String, UmbralAlerta> elegido = new HashMap<>();
         Map<String, Integer> prioridad = new HashMap<>();
-        for (UmbralAlerta u : ingestaFacade.umbralesActivos()) {
+        for (UmbralAlerta u : activos) {
             String recurso = recurso(u.getTipoRecurso());
             int p = prioridadSiAplica(u, equipo);
             if (recurso == null || p < 0) {
@@ -580,6 +643,125 @@ public class IngestaBean {
         a.setFechaGeneracion(new Date());
         a.setEstado(ESTADO_ALERTA_ACTIVA);
         return a;
+    }
+
+    /** Capturas seguidas (contando la actual) que deben pasar el umbral: al menos 2. */
+    private static int capturasPersistencia() {
+        int intervalo = Math.max(1, intervaloTelemetriaSeg());
+        return Math.max(2, (int) Math.ceil(persistenciaUsoSeg() / (double) intervalo) + 1);
+    }
+
+    /**
+     * ¿Las capturas anteriores también pasaban el umbral? Tienen que ser todas las
+     * necesarias, seguidas (sin huecos de más de 2 intervalos) y por encima del umbral.
+     */
+    private static boolean sostenido(String recurso, double umbral, List<Informe> anteriores,
+            Double totalRam, Date actual) {
+        int necesarias = capturasPersistencia() - 1;
+        if (anteriores.size() < necesarias) {
+            return false;
+        }
+        long hueco = 2L * intervaloTelemetriaSeg() * 1000;
+        Date siguiente = actual;
+        for (int k = 0; k < necesarias; k++) {
+            Informe i = anteriores.get(k);
+            if (i.getFechaRegistro() == null || siguiente.getTime() - i.getFechaRegistro().getTime() > hueco) {
+                return false;   // el equipo dejó de reportar en medio: no es continuo
+            }
+            Double v = "CPU".equals(recurso) ? i.getPorcentajeUsoCpu() : porcentaje(i.getRamUsadaGb(), totalRam);
+            if (v == null || v < umbral) {
+                return false;
+            }
+            siguiente = i.getFechaRegistro();
+        }
+        return true;
+    }
+
+    /**
+     * HU-8: actualiza la ficha de hardware y el sistema operativo con lo que mandó
+     * el agente en el inventario. Si no cambió nada, no escribe.
+     */
+    private void actualizarHardware(Equipo equipo, HardwareAgente h) {
+        if (h == null) {
+            return;   // agente anterior a la 1.1.0: el hardware sólo llega en el registro
+        }
+        boolean cambio = false;
+        String so = recortar(h.nombreSo, 255);
+        String version = recortar(h.versionSo, 255);
+        if (so != null && !so.equals(equipo.getNombreSo())) {
+            equipo.setNombreSo(so);
+            cambio = true;
+        }
+        if (version != null && !version.equals(equipo.getVersionSo())) {
+            equipo.setVersionSo(version);
+            cambio = true;
+        }
+        Hardware hw = equipo.getHardware();
+        if (hw == null) {
+            hw = new Hardware();
+            hw.setIdEquipo(equipo);
+            equipo.setHardware(hw);
+            cambio = true;
+        }
+        cambio |= aplicarHardware(hw, h.modeloCpu, h.nucleosCpu, h.hilosCpu,
+                h.totalRamGb, h.modeloPlacaBase, h.capacidadDiscoGb);
+        if (cambio) {
+            equipoFacade.edit(equipo);   // el hardware va en cascada
+        }
+    }
+
+    /**
+     * Copia la ficha de hardware (registro e inventario usan la misma regla).
+     * Un dato que no llega (null) no borra el que ya estaba.
+     *
+     * @return true si cambió algún dato
+     */
+    private static boolean aplicarHardware(Hardware hw, String modeloCpu, Integer nucleos, Integer hilos,
+            Double ramGb, String placa, Double discoGb) {
+        boolean cambio = false;
+        String cpu = recortar(modeloCpu, 255);
+        if (cpu != null && !cpu.equals(hw.getModeloCpu())) {
+            hw.setModeloCpu(cpu);
+            cambio = true;
+        }
+        if (nucleos != null && !nucleos.equals(hw.getNucleosCpu())) {
+            hw.setNucleosCpu(nucleos);
+            cambio = true;
+        }
+        if (hilos != null && !hilos.equals(hw.getHilosCpu())) {
+            hw.setHilosCpu(hilos);
+            cambio = true;
+        }
+        Double ram = redondear(ramGb);
+        if (ram != null && !ram.equals(hw.getTotalRamGb())) {
+            hw.setTotalRamGb(ram);
+            cambio = true;
+        }
+        String pb = recortar(placa, 255);
+        if (pb != null && !pb.equals(hw.getModeloPlacaBase())) {
+            hw.setModeloPlacaBase(pb);
+            cambio = true;
+        }
+        Double disco = redondear(discoGb);
+        if (disco != null && !disco.equals(hw.getCapacidadDiscoGb())) {
+            hw.setCapacidadDiscoGb(disco);
+            cambio = true;
+        }
+        return cambio;
+    }
+
+    /**
+     * Si el equipo todavía no tiene área, le asigna la de la red de su IP
+     * (tabla red_unidad). No toca equipos que ya tienen área.
+     */
+    private void asignarAreaPorIp(Equipo equipo) {
+        if (equipo.getIdArea() != null) {
+            return;
+        }
+        modelo.Area area = ingestaFacade.areaDeIp(equipo.getIpLocal());
+        if (area != null) {
+            equipo.setIdArea(area);
+        }
     }
 
     private static Almacenamiento particionMasLlena(List<Almacenamiento> particiones) {
