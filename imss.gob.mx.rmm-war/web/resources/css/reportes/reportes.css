@@ -5,15 +5,33 @@
     align-items: end;
 }
 
+/* Cabecera del resultado: periodo, alcance y totales | descarga del reporte completo */
+.reporte .cabecera-reporte {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 18px;
+    padding: 10px 14px;
+    background-color: #FFFFFF;
+    border: 1px solid #DFE4E7;
+}
+
 .reporte .contexto-reporte {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 18px;
-    font-size: 12px;
-    color: var(--texto-sec);
+    align-items: center;
+    gap: 6px 20px;
+    font-size: 13px;
+    color: var(--texto);
 }
 
-.reporte .contexto-reporte strong { color: inherit; font-weight: 700; }
+.reporte .contexto-reporte .pi { margin-right: 4px; color: #5C6F7B; font-size: 12px; }
+.reporte .contexto-reporte strong { font-weight: 700; }
+.reporte .contexto-reporte .tenue { font-size: 12px; }
+
+.reporte .descargas { display: flex; align-items: center; gap: 8px; }
+.reporte .descargas .tenue { font-size: 12px; margin-right: 2px; }
 
 /* Tarjetas de indicadores SLA */
 .reporte .indicadores-sla {
@@ -24,13 +42,13 @@
 
 .reporte .indicador-sla {
     gap: 6px;
-    padding: 14px 16px;
-    border-left-width: 4px;
+    padding: 14px 16px 14px 18px;
+    border-left-width: 5px;
 }
 
-.reporte .indicador-sla .nombre { font-size: 13px; color: var(--texto-sec); }
-.reporte .indicador-sla .cifra { font-size: 26px; font-weight: 700; line-height: 1.1; }
-.reporte .indicador-sla .meta { font-size: 12px; }
+.reporte .indicador-sla .nombre { font-size: 12px; color: var(--texto-sec); text-transform: uppercase; letter-spacing: .3px; }
+.reporte .indicador-sla .cifra { font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.reporte .indicador-sla .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
 .reporte .indicador-sla .detalle { font-size: 11px; color: #8C99A6; }
 
 .reporte .indicador-sla.cumple { border-left-color: #1F6B40; }
@@ -66,20 +84,38 @@
 .reporte .conteos .conteo { padding: 3px 10px; border: 1px solid #D6DCE2; border-radius: 10px; }
 .reporte .conteos .conteo b { margin-left: 4px; }
 
-.reporte .barra-exportar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-bottom: 10px; }
+/* Gráficas */
+.reporte .graficas-reporte {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.reporte .grafica-reporte { padding: 14px 16px; gap: 6px; }
+.reporte .grafica-reporte .tarjeta-titulo h2 { font-size: 14px; }
+.reporte .grafica-reporte .lienzo { position: relative; width: 100%; min-height: 150px; }
+
+/* Por técnico: mini barra apilada (dentro / en plazo / fuera / sin meta) + números */
+.reporte .mini-pila { display: flex; gap: 2px; height: 8px; margin-bottom: 3px; background-color: #EBEEF0; }
+.reporte .mini-pila .tramo { display: block; min-width: 0; }
+.reporte .mini-pila .tramo.dentro { background-color: #1F7A45; }
+.reporte .mini-pila .tramo.plazo { background-color: #3A78B5; }
+.reporte .mini-pila .tramo.fuera { background-color: #C42B2B; }
+.reporte .mini-pila .tramo.sinmeta { background-color: #9AA6B2; }
 
 .reporte .barra-disponibilidad { display: flex; align-items: center; gap: 8px; min-width: 130px; }
 .reporte .barra-disponibilidad .barra { flex: 1; height: 8px; background-color: #EBEEF0; }
-.reporte .barra-disponibilidad .relleno { display: block; height: 100%; background-color: #4A5A68; }
-.reporte .barra-disponibilidad .relleno.cumple { background-color: var(--verde); }
-.reporte .barra-disponibilidad .relleno.cerca { background-color: #B87700; }
-.reporte .barra-disponibilidad .relleno.no-cumple { background-color: var(--rojo); }
+.reporte .barra-disponibilidad .relleno { display: block; height: 100%; background-color: #9AA6B2; border-radius: 0 4px 4px 0; }
+.reporte .barra-disponibilidad .relleno.cumple { background-color: #1F7A45; }
+.reporte .barra-disponibilidad .relleno.cerca { background-color: #E6A817; }
+.reporte .barra-disponibilidad .relleno.no-cumple { background-color: #C42B2B; }
 .reporte .barra-disponibilidad .valor { width: 58px; text-align: right; font-size: 12px; }
 
 .reporte .cifra-tabla { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (max-width: 1100px) {
     .reporte .filtros-reporte { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .reporte .graficas-reporte { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 640px) {

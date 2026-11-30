@@ -133,6 +133,7 @@ public class ReportesBean {
         List<Incidencia> incidencias = reportesFacade.incidenciasDelPeriodo(unidades, idRegion, idUnidad, desde, hasta);
 
         Map<Short, FilaUnidad> porUnidad = new LinkedHashMap<>();
+        Map<Integer, FilaTecnico> porTecnico = new LinkedHashMap<>();
         Acumulado global = new Acumulado();
 
         // ---- Disponibilidad por equipo
@@ -160,6 +161,8 @@ public class ReportesBean {
             r.incidencias.add(fi);
             fu.acumulado.sumarIncidencia(fi);
             global.sumarIncidencia(fi);
+            porTecnico.computeIfAbsent(fi.idTecnico == null ? 0 : fi.idTecnico,
+                    k -> new FilaTecnico(fi.idTecnico, fi.tecnico)).acumulado.sumarIncidencia(fi);
             r.contar(r.porPrioridad, fi.prioridad);
             r.contar(r.porEstado, fi.estado);
         }
@@ -175,6 +178,16 @@ public class ReportesBean {
                 .thenComparing(f -> f.hostname == null ? "" : f.hostname));
 
         r.indicadores = indicadores(metas, regionMeta, idUnidad, global, r);
+
+        // ---- Por técnico (HU-13: "agrupables por técnico"): contra la meta del encabezado
+        Double metaEnTiempo = metas.para(IndicadorSla.INCIDENCIAS_EN_TIEMPO, regionMeta, idUnidad);
+        Double metaResolucion = metas.para(IndicadorSla.TIEMPO_RESOLUCION, regionMeta, idUnidad);
+        for (FilaTecnico ft : porTecnico.values()) {
+            ft.cerrar(metaEnTiempo, metaResolucion);
+            r.tecnicos.add(ft);
+        }
+        r.tecnicos.sort(Comparator.comparingLong(FilaTecnico::getAsignadas).reversed()
+                .thenComparing(FilaTecnico::getNombre));
         r.totalEquipos = global.equipos;
         r.totalIncidencias = incidencias.size();
         return r;
@@ -276,6 +289,8 @@ public class ReportesBean {
         f.fechaRegistro = i.getFechaRegistro();
         f.fechaResolucion = i.getFechaResolucion();
         f.limiteHoras = fu.metaResolucion;
+        f.idTecnico = i.getIdUsuario() == null ? null : i.getIdUsuario().getIdUsuario();
+        f.tecnico = i.getIdUsuario() == null ? "Sin asignar" : i.getIdUsuario().getNombre();
 
         long registro = i.getFechaRegistro().getTime();
         if (i.getFechaResolucion() != null) {
@@ -499,6 +514,7 @@ public class ReportesBean {
         final List<FilaUnidad> unidades = new ArrayList<>();
         final List<FilaEquipo> equipos = new ArrayList<>();
         final List<FilaIncidencia> incidencias = new ArrayList<>();
+        final List<FilaTecnico> tecnicos = new ArrayList<>();
         final Map<String, Long> porPrioridad = new LinkedHashMap<>();
         final Map<String, Long> porEstado = new LinkedHashMap<>();
         long totalEquipos;
@@ -545,6 +561,16 @@ public class ReportesBean {
 
         public List<FilaIncidencia> getIncidencias() {
             return incidencias;
+        }
+
+        /** Incidencias del periodo agrupadas por técnico asignado (el de más incidencias primero). */
+        public List<FilaTecnico> getTecnicos() {
+            return tecnicos;
+        }
+
+        /** Indicador del encabezado por código (para las gráficas y la exportación). */
+        public Indicador indicador(String codigo) {
+            return indicadores.stream().filter(i -> i.getCodigo().equals(codigo)).findFirst().orElse(null);
         }
 
         public List<Map.Entry<String, Long>> getPorPrioridad() {
@@ -739,6 +765,104 @@ public class ReportesBean {
         }
     }
 
+    /** Incidencias del periodo de un técnico (o "Sin asignar"). */
+    public static final class FilaTecnico implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+        private final Integer idUsuario;
+        private final String nombre;
+        final Acumulado acumulado = new Acumulado();
+        Double enTiempo;
+        Double resolucionPromedio;
+        Double metaEnTiempo;
+        Double metaResolucion;
+        String estadoEnTiempo;
+        String estadoResolucion;
+
+        FilaTecnico(Integer idUsuario, String nombre) {
+            this.idUsuario = idUsuario;
+            this.nombre = nombre == null ? "Sin asignar" : nombre;
+        }
+
+        void cerrar(Double metaEnTiempo, Double metaResolucion) {
+            this.metaEnTiempo = metaEnTiempo;
+            this.metaResolucion = metaResolucion;
+            enTiempo = acumulado.enTiempo();
+            resolucionPromedio = acumulado.resolucionPromedio();
+            estadoEnTiempo = semaforo(IndicadorSla.INCIDENCIAS_EN_TIEMPO, enTiempo, metaEnTiempo);
+            estadoResolucion = semaforo(IndicadorSla.TIEMPO_RESOLUCION, resolucionPromedio, metaResolucion);
+        }
+
+        public Integer getIdUsuario() {
+            return idUsuario;
+        }
+
+        public String getNombre() {
+            return nombre;
+        }
+
+        public long getAsignadas() {
+            return acumulado.incidencias;
+        }
+
+        public long getResueltas() {
+            return acumulado.resueltas;
+        }
+
+        public long getPendientes() {
+            return acumulado.incidencias - acumulado.resueltas;
+        }
+
+        public long getDentroSla() {
+            return acumulado.dentro;
+        }
+
+        /** Resueltas tarde + pendientes que ya rebasaron el límite. */
+        public long getFueraSla() {
+            return acumulado.fuera;
+        }
+
+        public long getEnPlazo() {
+            return acumulado.enPlazo;
+        }
+
+        public long getSinMeta() {
+            return acumulado.sinMeta;
+        }
+
+        public Double getEnTiempo() {
+            return enTiempo;
+        }
+
+        public Double getMetaEnTiempo() {
+            return metaEnTiempo;
+        }
+
+        public String getEstadoEnTiempo() {
+            return estadoEnTiempo;
+        }
+
+        public String getEtiquetaEnTiempo() {
+            return etiquetaSemaforo(estadoEnTiempo);
+        }
+
+        public Double getResolucionPromedio() {
+            return resolucionPromedio;
+        }
+
+        public Double getMetaResolucion() {
+            return metaResolucion;
+        }
+
+        public String getEstadoResolucion() {
+            return estadoResolucion;
+        }
+
+        public String getEtiquetaResolucion() {
+            return etiquetaSemaforo(estadoResolucion);
+        }
+    }
+
     public static final class FilaEquipo implements Serializable {
 
         private static final long serialVersionUID = 1L;
@@ -819,6 +943,8 @@ public class ReportesBean {
         Double horasResolucion;
         Double limiteHoras;
         String sla;
+        Integer idTecnico;
+        String tecnico;
 
         public String getFolio() {
             return folio;
@@ -866,6 +992,10 @@ public class ReportesBean {
 
         public String getSla() {
             return sla;
+        }
+
+        public String getTecnico() {
+            return tecnico;
         }
 
         /** Clase CSS del estado SLA. */

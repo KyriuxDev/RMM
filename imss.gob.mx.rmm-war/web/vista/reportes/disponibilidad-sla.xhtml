@@ -10,7 +10,9 @@
     <!-- Reportes → Disponibilidad, SLA e incidencias (HU-13)
          Disponibilidad = tiempo con sesión de monitoreo abierta / tiempo esperado
          del periodo; las metas son las de Administración → Metas SLA (la más
-         específica: unidad > región > global). Cada tabla se exporta a PDF y Excel. -->
+         específica: unidad > región > global). Gráficas con Chart.js
+         (js/reportes/graficas-reporte.js) y el reporte completo se descarga en PDF o
+         Excel con gráficas (reportes/ExportadorReporte). -->
     <ui:param name="seccion" value="reportes"/>
     <ui:param name="subseccion" value="disponibilidad-sla"/>
     <ui:param name="migaSeccion" value="Reportes"/>
@@ -21,6 +23,9 @@
         <h:outputStylesheet library="css" name="comun/formularios.css"/>
         <h:outputStylesheet library="css" name="comun/listados.css"/>
         <h:outputStylesheet library="css" name="reportes/reportes.css"/>
+        <!-- Gráficas: Chart.js desde CDN (igual que Tableros) -->
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+        <h:outputScript library="js" name="reportes/graficas-reporte.js"/>
     </ui:define>
 
     <ui:define name="content">
@@ -112,10 +117,26 @@
 
                 <h:panelGroup rendered="#{not reportesCtrl.sinUnidades and reportesCtrl.reporte ne null}">
 
-                    <div class="contexto-reporte">
-                        <span>Periodo: <strong>#{reportesCtrl.textoPeriodo}</strong></span>
-                        <span>Alcance: <strong>#{reportesCtrl.descripcionFiltros}</strong></span>
-                        <span>Generado: #{reportesCtrl.textoGenerado}</span>
+                    <div class="cabecera-reporte">
+                        <div class="contexto-reporte">
+                            <span><i class="pi pi-calendar"></i> <strong>#{reportesCtrl.textoPeriodo}</strong></span>
+                            <span><i class="pi pi-building"></i> <strong>#{reportesCtrl.descripcionFiltros}</strong></span>
+                            <span><i class="pi pi-desktop"></i> #{reportesCtrl.reporte.totalEquipos} equipos</span>
+                            <span><i class="pi pi-ticket"></i> #{reportesCtrl.reporte.totalIncidencias} incidencias</span>
+                            <span class="tenue">Generado #{reportesCtrl.textoGenerado}</span>
+                        </div>
+                        <!-- Reporte completo: indicadores, gráficas y las cuatro tablas -->
+                        <div class="descargas">
+                            <span class="tenue">Descargar reporte</span>
+                            <p:commandButton value="PDF" icon="pi pi-file-pdf" ajax="false"
+                                             styleClass="btn btn-contorno" title="Reporte completo en PDF (con gráficas)">
+                                <p:fileDownload value="#{reportesCtrl.descargaPdf}"/>
+                            </p:commandButton>
+                            <p:commandButton value="Excel" icon="pi pi-file-excel" ajax="false"
+                                             styleClass="btn btn-contorno" title="Reporte completo en Excel (una hoja por tabla, con gráficas)">
+                                <p:fileDownload value="#{reportesCtrl.descargaExcel}"/>
+                            </p:commandButton>
+                        </div>
                     </div>
 
                     <!-- Indicadores SLA -->
@@ -140,20 +161,48 @@
                             "Por unidad" cada unidad se compara con su propia meta.</p>
                     </h:panelGroup>
 
+                    <!-- Gráficas (los mismos datos que las pestañas de abajo) -->
+                    <div class="graficas-reporte">
+                        <section class="tarjeta grafica-reporte">
+                            <div class="tarjeta-titulo">
+                                <h2>Disponibilidad por unidad</h2>
+                                <h:outputText value="#{reportesCtrl.notaGraficaUnidades}" styleClass="tenue"
+                                              rendered="#{not empty reportesCtrl.notaGraficaUnidades}"/>
+                            </div>
+                            <h:panelGroup layout="block" styleClass="lienzo" rendered="#{not empty reportesCtrl.reporte.equipos}">
+                                <canvas id="graficaDisponibilidad" role="img"
+                                        aria-label="Disponibilidad de cada unidad contra su meta"
+                                        data-datos="#{reportesCtrl.graficaDisponibilidad}"></canvas>
+                            </h:panelGroup>
+                            <h:panelGroup layout="block" styleClass="sin-datos" rendered="#{empty reportesCtrl.reporte.equipos}">
+                                <i class="pi pi-chart-bar"></i>Sin equipos monitoreados en el periodo
+                            </h:panelGroup>
+                        </section>
+                        <section class="tarjeta grafica-reporte">
+                            <div class="tarjeta-titulo">
+                                <h2>Incidencias por técnico</h2>
+                                <h:outputText value="#{reportesCtrl.notaGraficaTecnicos}" styleClass="tenue"
+                                              rendered="#{not empty reportesCtrl.notaGraficaTecnicos}"/>
+                            </div>
+                            <h:panelGroup layout="block" styleClass="lienzo" rendered="#{not empty reportesCtrl.reporte.tecnicos}">
+                                <canvas id="graficaTecnicos" role="img"
+                                        aria-label="Incidencias de cada técnico según el SLA"
+                                        data-datos="#{reportesCtrl.graficaTecnicos}"></canvas>
+                            </h:panelGroup>
+                            <h:panelGroup layout="block" styleClass="sin-datos" rendered="#{empty reportesCtrl.reporte.tecnicos}">
+                                <i class="pi pi-chart-bar"></i>Sin incidencias en el periodo
+                            </h:panelGroup>
+                        </section>
+                    </div>
+                    <script>
+                        RMM.graficaDisponibilidad('graficaDisponibilidad');
+                        RMM.graficaTecnicos('graficaTecnicos');
+                    </script>
+
                     <p:tabView id="pestanas" styleClass="tarjeta">
 
                         <!-- Por unidad -->
                         <p:tab title="Por unidad (#{reportesCtrl.reporte.unidades.size()})">
-                            <div class="barra-exportar">
-                                <p:commandButton value="PDF" icon="pi pi-file-pdf" ajax="false" styleClass="btn btn-secundario">
-                                    <p:dataExporter type="pdf" target="tablaUnidades" fileName="#{reportesCtrl.nombreArchivo('unidades')}"
-                                                    options="#{reportesCtrl.opcionesPdf}" preProcessor="#{reportesCtrl.pdfUnidades}"/>
-                                </p:commandButton>
-                                <p:commandButton value="Excel" icon="pi pi-file-excel" ajax="false" styleClass="btn btn-secundario">
-                                    <p:dataExporter type="xlsx" target="tablaUnidades" fileName="#{reportesCtrl.nombreArchivo('unidades')}"
-                                                    options="#{reportesCtrl.opcionesExcel}" postProcessor="#{reportesCtrl.xlsxUnidades}"/>
-                                </p:commandButton>
-                            </div>
 
                             <p:dataTable id="tablaUnidades" value="#{reportesCtrl.reporte.unidades}" var="u" styleClass="tabla-lista"
                                          rows="25" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false">
@@ -214,18 +263,51 @@
                             </p:dataTable>
                         </p:tab>
 
+                        <!-- Por técnico (HU-13: incidencias agrupadas por técnico) -->
+                        <p:tab title="Por técnico (#{reportesCtrl.reporte.tecnicos.size()})">
+                            <p:dataTable id="tablaTecnicos" value="#{reportesCtrl.reporte.tecnicos}" var="t" styleClass="tabla-lista"
+                                         rows="25" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false">
+                                <f:facet name="emptyMessage">
+                                    <div class="sin-datos"><i class="pi pi-search"></i>No se registraron incidencias en el periodo</div>
+                                </f:facet>
+                                <p:column headerText="Técnico" sortBy="#{t.nombre}">
+                                    <h:outputText value="#{t.nombre}" styleClass="#{t.idUsuario eq null ? 'tenue' : ''}"/>
+                                </p:column>
+                                <p:column headerText="Asignadas" width="85" sortBy="#{t.asignadas}">
+                                    <strong class="cifra-tabla">#{t.asignadas}</strong>
+                                </p:column>
+                                <p:column headerText="Resueltas" width="85" sortBy="#{t.resueltas}">
+                                    <h:outputText value="#{t.resueltas}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Pendientes" width="90" sortBy="#{t.pendientes}">
+                                    <h:outputText value="#{t.pendientes}" styleClass="cifra-tabla #{t.pendientes gt 0 ? 'cifra-ambar' : 'tenue'}"/>
+                                </p:column>
+                                <p:column headerText="Dentro / en plazo / fuera" width="170">
+                                    <div class="mini-pila" title="Dentro del SLA: #{t.dentroSla} · En plazo: #{t.enPlazo} · Fuera del SLA: #{t.fueraSla} · Sin meta: #{t.sinMeta}">
+                                        <span class="tramo dentro" style="flex: #{t.dentroSla}"></span>
+                                        <span class="tramo plazo" style="flex: #{t.enPlazo}"></span>
+                                        <span class="tramo fuera" style="flex: #{t.fueraSla}"></span>
+                                        <span class="tramo sinmeta" style="flex: #{t.sinMeta}"></span>
+                                    </div>
+                                    <span class="cifra-tabla tenue">#{t.dentroSla} / #{t.enPlazo} / #{t.fueraSla}</span>
+                                </p:column>
+                                <p:column headerText="% en SLA" width="90" sortBy="#{t.enTiempo}">
+                                    <h:outputText value="#{reportesCtrl.porcentaje(t.enTiempo)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="vs meta" width="130">
+                                    <span class="semaforo #{t.estadoEnTiempo}">#{t.etiquetaEnTiempo}</span>
+                                </p:column>
+                                <p:column headerText="Resolución prom." width="115" sortBy="#{t.resolucionPromedio}">
+                                    <h:outputText value="#{reportesCtrl.horas(t.resolucionPromedio)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="vs meta" width="130">
+                                    <span class="semaforo #{t.estadoResolucion}">#{t.etiquetaResolucion}</span>
+                                </p:column>
+                            </p:dataTable>
+                        </p:tab>
+
                         <!-- Por equipo -->
                         <p:tab title="Por equipo (#{reportesCtrl.reporte.equipos.size()})">
-                            <div class="barra-exportar">
-                                <p:commandButton value="PDF" icon="pi pi-file-pdf" ajax="false" styleClass="btn btn-secundario">
-                                    <p:dataExporter type="pdf" target="tablaEquipos" fileName="#{reportesCtrl.nombreArchivo('equipos')}"
-                                                    options="#{reportesCtrl.opcionesPdf}" preProcessor="#{reportesCtrl.pdfEquipos}"/>
-                                </p:commandButton>
-                                <p:commandButton value="Excel" icon="pi pi-file-excel" ajax="false" styleClass="btn btn-secundario">
-                                    <p:dataExporter type="xlsx" target="tablaEquipos" fileName="#{reportesCtrl.nombreArchivo('equipos')}"
-                                                    options="#{reportesCtrl.opcionesExcel}" postProcessor="#{reportesCtrl.xlsxEquipos}"/>
-                                </p:commandButton>
-                            </div>
 
                             <p:dataTable id="tablaEquipos" value="#{reportesCtrl.reporte.equipos}" var="e" styleClass="tabla-lista"
                                          rows="25" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false"
@@ -285,17 +367,6 @@
                                 </ui:repeat>
                             </div>
 
-                            <div class="barra-exportar">
-                                <p:commandButton value="PDF" icon="pi pi-file-pdf" ajax="false" styleClass="btn btn-secundario">
-                                    <p:dataExporter type="pdf" target="tablaIncidencias" fileName="#{reportesCtrl.nombreArchivo('incidencias')}"
-                                                    options="#{reportesCtrl.opcionesPdf}" preProcessor="#{reportesCtrl.pdfIncidencias}"/>
-                                </p:commandButton>
-                                <p:commandButton value="Excel" icon="pi pi-file-excel" ajax="false" styleClass="btn btn-secundario">
-                                    <p:dataExporter type="xlsx" target="tablaIncidencias" fileName="#{reportesCtrl.nombreArchivo('incidencias')}"
-                                                    options="#{reportesCtrl.opcionesExcel}" postProcessor="#{reportesCtrl.xlsxIncidencias}"/>
-                                </p:commandButton>
-                            </div>
-
                             <p:dataTable id="tablaIncidencias" value="#{reportesCtrl.reporte.incidencias}" var="i" styleClass="tabla-lista"
                                          rows="25" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false"
                                          currentPageReportTemplate="Mostrando {startRecord} a {endRecord} de {totalRecords} incidencias"
@@ -311,6 +382,9 @@
                                 </p:column>
                                 <p:column headerText="Unidad" sortBy="#{i.unidad}">
                                     <h:outputText value="#{i.unidad}"/>
+                                </p:column>
+                                <p:column headerText="Técnico" sortBy="#{i.tecnico}">
+                                    <h:outputText value="#{i.tecnico}"/>
                                 </p:column>
                                 <p:column headerText="Prioridad" width="80" sortBy="#{i.prioridad}">
                                     <h:outputText value="#{i.prioridad}"/>

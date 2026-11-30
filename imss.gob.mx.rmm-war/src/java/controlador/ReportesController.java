@@ -1,17 +1,14 @@
 package controlador;
 
-import com.lowagie.text.Document;
-import com.lowagie.text.DocumentException;
-import com.lowagie.text.Font;
-import com.lowagie.text.FontFactory;
-import com.lowagie.text.PageSize;
-import com.lowagie.text.Paragraph;
 import excepciones.Excepciones;
 import jakarta.annotation.PostConstruct;
 import jakarta.ejb.EJB;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
+import jakarta.json.Json;
+import jakarta.json.JsonArrayBuilder;
+import java.io.ByteArrayInputStream;
 import java.io.Serializable;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -21,30 +18,28 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.TimeZone;
 import logica_negocio.Alcance;
 import logica_negocio.CatalogoUnidadesBean;
 import logica_negocio.ReportesBean;
+import logica_negocio.ReportesBean.FilaTecnico;
+import logica_negocio.ReportesBean.FilaUnidad;
 import logica_negocio.ReportesBean.Reporte;
 import modelo.Region;
 import modelo.UnidadHomologada;
-import org.apache.poi.ss.usermodel.CellStyle;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.ss.usermodel.Workbook;
-import org.primefaces.component.export.ExcelOptions;
-import org.primefaces.component.export.PDFOptions;
-import org.primefaces.component.export.PDFOrientationType;
+import org.primefaces.model.DefaultStreamedContent;
+import org.primefaces.model.StreamedContent;
+import reportes.ExportadorReporte;
+import reportes.GraficasReporte;
 
 /**
  * Controlador de Reportes → Disponibilidad, SLA e incidencias (HU-13).
  *
  * Filtros: periodo (mes actual, mes anterior, últimos 7 o 30 días o
  * personalizado), región y unidad, siempre dentro del alcance del usuario.
- * Las tablas se exportan con p:dataExporter; los pdf* (preProcessor) y xlsx*
- * (postProcessor) agregan el encabezado del reporte (periodo, alcance y fecha
- * de generación).
+ * El reporte completo (indicadores, gráficas y las cuatro tablas) se descarga
+ * en PDF o Excel con p:fileDownload (reportes/ExportadorReporte). Las gráficas
+ * de la pantalla reciben sus datos en JSON (getGrafica*).
  *
  * @author kyriux
  */
@@ -300,130 +295,107 @@ public class ReportesController implements Serializable {
     }
 
     // ------------------------------------------------------------------
-    // Exportación (p:dataExporter)
+    // Gráficas de la pantalla (resources/js/reportes/graficas-reporte.js)
     // ------------------------------------------------------------------
 
-    /** Nombre del archivo: reporte-disponibilidad-sla_unidades_20261101-20261130. */
-    public String nombreArchivo(String tabla) {
+    /** {labels, valores, metas, estados, equipos}: las unidades de menor disponibilidad. */
+    public String getGraficaDisponibilidad() {
+        JsonArrayBuilder labels = Json.createArrayBuilder(), valores = Json.createArrayBuilder(),
+                metas = Json.createArrayBuilder(), estados = Json.createArrayBuilder(),
+                equipos = Json.createArrayBuilder();
+        if (reporte != null) {
+            for (FilaUnidad u : GraficasReporte.unidadesParaGrafica(reporte.getUnidades())) {
+                labels.add(u.getUnidad() == null ? "—" : u.getUnidad());
+                valores.add(u.getDisponibilidad());
+                if (u.getMetaDisponibilidad() == null) {
+                    metas.addNull();
+                } else {
+                    metas.add(u.getMetaDisponibilidad());
+                }
+                estados.add(u.getEstadoDisponibilidad() == null ? ReportesBean.SIN_META : u.getEstadoDisponibilidad());
+                equipos.add(u.getEquipos());
+            }
+        }
+        return Json.createObjectBuilder().add("labels", labels).add("valores", valores).add("metas", metas)
+                .add("estados", estados).add("equipos", equipos).build().toString();
+    }
+
+    /** {labels, dentro, enPlazo, fuera, sinMeta, totales}: los técnicos con más incidencias. */
+    public String getGraficaTecnicos() {
+        JsonArrayBuilder labels = Json.createArrayBuilder(), dentro = Json.createArrayBuilder(),
+                enPlazo = Json.createArrayBuilder(), fuera = Json.createArrayBuilder(),
+                sinMeta = Json.createArrayBuilder(), totales = Json.createArrayBuilder();
+        if (reporte != null) {
+            for (FilaTecnico t : GraficasReporte.tecnicosParaGrafica(reporte.getTecnicos())) {
+                labels.add(t.getNombre());
+                dentro.add(t.getDentroSla());
+                enPlazo.add(t.getEnPlazo());
+                fuera.add(t.getFueraSla());
+                sinMeta.add(t.getSinMeta());
+                totales.add(t.getAsignadas());
+            }
+        }
+        return Json.createObjectBuilder().add("labels", labels).add("dentro", dentro).add("enPlazo", enPlazo)
+                .add("fuera", fuera).add("sinMeta", sinMeta).add("totales", totales).build().toString();
+    }
+
+    /** "Se muestran las 15 unidades con menor disponibilidad (de 40)". */
+    public String getNotaGraficaUnidades() {
         if (reporte == null) {
-            return "reporte-disponibilidad-sla_" + tabla;
+            return null;
+        }
+        long conDatos = reporte.getUnidades().stream().filter(u -> u.getDisponibilidad() != null).count();
+        int n = GraficasReporte.unidadesParaGrafica(reporte.getUnidades()).size();
+        return conDatos > n ? "Las " + n + " unidades con menor disponibilidad (de " + conDatos + ")" : null;
+    }
+
+    public String getNotaGraficaTecnicos() {
+        if (reporte == null) {
+            return null;
+        }
+        int n = GraficasReporte.tecnicosParaGrafica(reporte.getTecnicos()).size();
+        return reporte.getTecnicos().size() > n
+                ? "Los " + n + " técnicos con más incidencias (de " + reporte.getTecnicos().size() + ")" : null;
+    }
+
+    // ------------------------------------------------------------------
+    // Descarga del reporte completo (p:fileDownload)
+    // ------------------------------------------------------------------
+
+    public StreamedContent getDescargaPdf() {
+        byte[] b = ExportadorReporte.pdf(reporte, contexto());
+        return DefaultStreamedContent.builder()
+                .name(nombreArchivo() + ".pdf")
+                .contentType("application/pdf")
+                .contentLength((long) b.length)
+                .stream(() -> new ByteArrayInputStream(b))
+                .build();
+    }
+
+    public StreamedContent getDescargaExcel() {
+        byte[] b = ExportadorReporte.excel(reporte, contexto());
+        return DefaultStreamedContent.builder()
+                .name(nombreArchivo() + ".xlsx")
+                .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .contentLength((long) b.length)
+                .stream(() -> new ByteArrayInputStream(b))
+                .build();
+    }
+
+    private ExportadorReporte.Contexto contexto() {
+        return new ExportadorReporte.Contexto(getTextoPeriodo(),
+                descripcionFiltros == null ? "" : descripcionFiltros, getTextoGenerado(),
+                authCtrl.getUsuario() == null ? "" : authCtrl.getUsuario().getNombre());
+    }
+
+    /** reporte-disponibilidad-sla_20261101-20261130 */
+    private String nombreArchivo() {
+        if (reporte == null) {
+            return "reporte-disponibilidad-sla";
         }
         SimpleDateFormat f = formato("yyyyMMdd");
-        return "reporte-disponibilidad-sla_" + tabla + "_" + f.format(reporte.getDesde())
+        return "reporte-disponibilidad-sla_" + f.format(reporte.getDesde())
                 + "-" + f.format(new Date(reporte.getHasta().getTime() - 1));
-    }
-
-    /** Título de cada tabla en la exportación. */
-    private String tituloTabla(String tabla) {
-        return switch (Objects.requireNonNullElse(tabla, "")) {
-            case "unidades" -> "Disponibilidad y SLA por unidad";
-            case "equipos" -> "Disponibilidad por equipo";
-            case "incidencias" -> "Incidencias del periodo";
-            default -> "Disponibilidad, SLA e incidencias";
-        };
-    }
-
-    private List<String> lineasEncabezado(String tabla) {
-        List<String> l = new ArrayList<>();
-        l.add("IMSS · RMM — " + tituloTabla(tabla));
-        l.add("Periodo: " + getTextoPeriodo() + "   ·   Alcance: " + (descripcionFiltros == null ? "" : descripcionFiltros));
-        String usuario = authCtrl.getUsuario() == null ? "" : "   ·   Generado por: " + authCtrl.getUsuario().getNombre();
-        l.add("Generado: " + getTextoGenerado() + usuario);
-        return l;
-    }
-
-    // PrimeFaces llama al pre/postProcessor sólo con el documento: un método por tabla.
-
-    public void pdfUnidades(Object documento) {
-        encabezadoPdf(documento, "unidades");
-    }
-
-    public void pdfEquipos(Object documento) {
-        encabezadoPdf(documento, "equipos");
-    }
-
-    public void pdfIncidencias(Object documento) {
-        encabezadoPdf(documento, "incidencias");
-    }
-
-    public void xlsxUnidades(Object documento) {
-        encabezadoXlsx(documento, "unidades");
-    }
-
-    public void xlsxEquipos(Object documento) {
-        encabezadoXlsx(documento, "equipos");
-    }
-
-    public void xlsxIncidencias(Object documento) {
-        encabezadoXlsx(documento, "incidencias");
-    }
-
-    /** Antes de la tabla: hoja horizontal y encabezado con periodo y alcance. */
-    private void encabezadoPdf(Object documento, String tabla) {
-        Document pdf = (Document) documento;
-        if (!pdf.isOpen()) {
-            pdf.setPageSize(PageSize.LETTER.rotate());
-            pdf.setMargins(28, 28, 28, 28);
-            pdf.open();
-        }
-        try {
-            List<String> lineas = lineasEncabezado(tabla);
-            Font titulo = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 13);
-            Font normal = FontFactory.getFont(FontFactory.HELVETICA, 9);
-            pdf.add(new Paragraph(lineas.get(0), titulo));
-            for (int i = 1; i < lineas.size(); i++) {
-                pdf.add(new Paragraph(lineas.get(i), normal));
-            }
-            Paragraph espacio = new Paragraph(" ", normal);
-            pdf.add(espacio);
-        } catch (DocumentException e) {
-            throw new IllegalStateException("No se pudo armar el encabezado del PDF", e);
-        }
-    }
-
-    /** Después de la tabla: recorre las filas y escribe el encabezado arriba. */
-    private void encabezadoXlsx(Object documento, String tabla) {
-        Workbook wb = (Workbook) documento;
-        if (wb.getNumberOfSheets() == 0) {
-            return;
-        }
-        Sheet hoja = wb.getSheetAt(0);
-        List<String> lineas = lineasEncabezado(tabla);
-        int n = lineas.size() + 1;   // más una fila vacía
-        if (hoja.getPhysicalNumberOfRows() > 0) {
-            hoja.shiftRows(hoja.getFirstRowNum(), hoja.getLastRowNum(), n);
-        }
-        CellStyle negrita = wb.createCellStyle();
-        org.apache.poi.ss.usermodel.Font fuente = wb.createFont();
-        fuente.setBold(true);
-        fuente.setFontHeightInPoints((short) 13);
-        negrita.setFont(fuente);
-        for (int i = 0; i < lineas.size(); i++) {
-            Row fila = hoja.createRow(i);
-            fila.createCell(0).setCellValue(lineas.get(i));
-            if (i == 0) {
-                fila.getCell(0).setCellStyle(negrita);
-            }
-        }
-    }
-
-    public PDFOptions getOpcionesPdf() {
-        PDFOptions o = new PDFOptions();
-        o.setOrientation(PDFOrientationType.LANDSCAPE);
-        o.setFacetBgColor("#1B3A57");
-        o.setFacetFontColor("#FFFFFF");
-        o.setFacetFontStyle("BOLD");
-        o.setCellFontSize("8");
-        return o;
-    }
-
-    public ExcelOptions getOpcionesExcel() {
-        ExcelOptions o = new ExcelOptions();
-        o.setFacetBgColor("#1B3A57");
-        o.setFacetFontColor("#FFFFFF");
-        o.setFacetFontStyle("BOLD");
-        o.setAutoSizeColumn(true);
-        return o;
     }
 
     // ------------------------------------------------------------------
