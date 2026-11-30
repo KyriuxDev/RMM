@@ -68,4 +68,29 @@
     nbproject/build-impl.xml file. 
 
     -->
+
+    <!--
+        Librerías de exportación de Reportes (HU-13): OpenPDF y Apache POI.
+
+        Al armar el EAR, NetBeans sólo deja en WEB-INF/lib los jars que traen
+        etiquetas JSF (PrimeFaces); los demás los manda a la carpeta lib del EAR,
+        y esa copia salía vacía (jars de 0 bytes), así que GlassFish no encontraba
+        las clases de com.lowagie y org.apache.poi. Aquí se copian siempre dentro
+        del .war, igual que PrimeFaces, y se quitan de la lib del EAR para no
+        tenerlas dos veces.
+    -->
+    <target name="-post-compile">
+        <copy todir="${build.web.dir}/WEB-INF/lib" flatten="true">
+            <path path="${libs.OpenPDF_1.4.2.classpath}"/>
+            <path path="${libs.ApachePOI_5.5.1.classpath}"/>
+        </copy>
+    </target>
+
+    <target name="-post-dist" if="dist.ear.dir">
+        <delete quiet="true">
+            <fileset dir="${dist.ear.dir}/lib" erroronmissingdir="false">
+                <present targetdir="${build.web.dir}/WEB-INF/lib"/>
+            </fileset>
+        </delete>
+    </target>
 </project>

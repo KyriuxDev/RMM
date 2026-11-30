@@ -15,3 +15,4 @@ Thumbs.db
 # Respaldos de la base (traen datos reales de los equipos)
 respaldo*.sql
 *.dump
+Claude outputs/
