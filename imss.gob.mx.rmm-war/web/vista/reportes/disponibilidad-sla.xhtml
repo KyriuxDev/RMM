@@ -8,9 +8,9 @@
                 template="/plantillas/plantillaPrincipal.xhtml">
 
     <!-- Reportes → Disponibilidad, SLA e incidencias (HU-13)
-         Página creada en la fase 0 para que el menú ya apunte aquí.
-         Reemplacen el contenido de "content" con la vista real; no cambien
-         los ui:param de seccion/subseccion (el menú los usa para resaltar). -->
+         Disponibilidad = tiempo con sesión de monitoreo abierta / tiempo esperado
+         del periodo; las metas son las de Administración → Metas SLA (la más
+         específica: unidad > región > global). Cada tabla se exporta a PDF y Excel. -->
     <ui:param name="seccion" value="reportes"/>
     <ui:param name="subseccion" value="disponibilidad-sla"/>
     <ui:param name="migaSeccion" value="Reportes"/>
@@ -19,17 +19,335 @@
 
     <ui:define name="estilos">
         <h:outputStylesheet library="css" name="comun/formularios.css"/>
+        <h:outputStylesheet library="css" name="comun/listados.css"/>
+        <h:outputStylesheet library="css" name="reportes/reportes.css"/>
     </ui:define>
 
     <ui:define name="content">
-        <div class="vista-formulario">
-            <div class="tarjeta">
+        <h:form id="formReporte" styleClass="vista-formulario reporte">
+
+            <p:messages id="mensajes" showSummary="true" showDetail="true" globalOnly="true" closable="true"/>
+
+            <!-- Filtros -->
+            <p:outputPanel id="panelFiltros" styleClass="tarjeta" layout="block">
                 <div class="tarjeta-titulo">
-                    <h2>Disponibilidad, SLA e incidencias</h2>
-                    <span class="tenue">HU-13 · En construcción</span>
+                    <h2>Periodo y alcance</h2>
+                    <span class="tenue">Máximo #{reportesCtrl.maxDias} días</span>
                 </div>
-                <p>Esta sección todavía no está disponible.</p>
-            </div>
-        </div>
+
+                <div class="rejilla filtros-reporte">
+                    <div class="campo">
+                        <p:outputLabel for="periodo" value="Periodo"/>
+                        <p:selectOneMenu id="periodo" value="#{reportesCtrl.periodo}">
+                            <f:selectItems value="#{reportesCtrl.periodos}"/>
+                            <p:ajax event="change" listener="#{reportesCtrl.cambiarPeriodo}"
+                                    process="@this" update="fechaInicio fechaFin"/>
+                        </p:selectOneMenu>
+                    </div>
+
+                    <div class="campo">
+                        <p:outputLabel for="fechaInicio" value="Desde"/>
+                        <p:datePicker id="fechaInicio" value="#{reportesCtrl.fechaInicio}" pattern="dd/MM/yyyy"
+                                      locale="es" showIcon="true" placeholder="dd/mm/aaaa"
+                                      timeZone="America/Mexico_City" maxdate="#{reportesCtrl.maxFechaInicio}"
+                                      disabled="#{not reportesCtrl.personalizado}">
+                            <!-- "Hasta" sólo deja elegir días posteriores a "Desde" -->
+                            <p:ajax event="dateSelect" listener="#{reportesCtrl.cambiarFechaInicio}"
+                                    process="@this" update="fechaFin msgFechaFin"/>
+                            <p:ajax event="change" listener="#{reportesCtrl.cambiarFechaInicio}"
+                                    process="@this" update="fechaFin msgFechaFin"/>
+                        </p:datePicker>
+                        <p:message for="fechaInicio"/>
+                    </div>
+
+                    <div class="campo">
+                        <p:outputLabel for="fechaFin" value="Hasta"/>
+                        <p:datePicker id="fechaFin" value="#{reportesCtrl.fechaFin}" pattern="dd/MM/yyyy"
+                                      locale="es" showIcon="true" placeholder="dd/mm/aaaa"
+                                      timeZone="America/Mexico_City" maxdate="#{reportesCtrl.hoy}"
+                                      mindate="#{reportesCtrl.minFechaFin}"
+                                      disabled="#{not reportesCtrl.personalizado}"/>
+                        <p:message id="msgFechaFin" for="fechaFin"/>
+                    </div>
+
+                    <div class="campo">
+                        <p:outputLabel for="region" value="Región"/>
+                        <p:selectOneMenu id="region" value="#{reportesCtrl.idRegion}">
+                            <f:selectItem itemLabel="Todas" itemValue="#{null}"/>
+                            <f:selectItems value="#{reportesCtrl.regiones}" var="r"
+                                           itemValue="#{r.idRegion}" itemLabel="#{r.nombre}"/>
+                            <p:ajax event="change" listener="#{reportesCtrl.cambiarRegion}"
+                                    process="@this" update="unidad"/>
+                        </p:selectOneMenu>
+                    </div>
+
+                    <div class="campo">
+                        <p:outputLabel for="unidad" value="Hospital / sede"/>
+                        <p:selectOneMenu id="unidad" value="#{reportesCtrl.idUnidad}"
+                                         filter="true" filterMatchMode="contains">
+                            <f:selectItem itemLabel="Todas las de mi alcance" itemValue="#{null}"/>
+                            <f:selectItems value="#{reportesCtrl.unidades}" var="u"
+                                           itemValue="#{u.idUnidadHomologada}" itemLabel="#{u.nombre}"/>
+                        </p:selectOneMenu>
+                        <p:message for="unidad"/>
+                    </div>
+                </div>
+
+                <div class="acciones">
+                    <p:commandButton value="Generar reporte" icon="pi pi-chart-bar"
+                                     action="#{reportesCtrl.generar}"
+                                     process="panelFiltros" update="panelFiltros mensajes panelReporte"
+                                     styleClass="btn btn-primario"/>
+                </div>
+            </p:outputPanel>
+
+            <!-- Resultado -->
+            <p:outputPanel id="panelReporte" layout="block" styleClass="reporte">
+
+                <h:panelGroup layout="block" styleClass="tarjeta" rendered="#{reportesCtrl.sinUnidades}">
+                    <div class="sin-datos"><i class="pi pi-info-circle"></i>
+                        No tiene unidades a su cargo. Pida a un administrador que le asigne unidades
+                        en Administración → Unidades para ver sus reportes.</div>
+                </h:panelGroup>
+
+                <h:panelGroup rendered="#{not reportesCtrl.sinUnidades and reportesCtrl.reporte ne null}">
+
+                    <div class="contexto-reporte">
+                        <span>Periodo: <strong>#{reportesCtrl.textoPeriodo}</strong></span>
+                        <span>Alcance: <strong>#{reportesCtrl.descripcionFiltros}</strong></span>
+                        <span>Generado: #{reportesCtrl.textoGenerado}</span>
+                    </div>
+
+                    <!-- Indicadores SLA -->
+                    <div class="indicadores-sla">
+                        <ui:repeat value="#{reportesCtrl.reporte.indicadores}" var="i">
+                            <div class="tarjeta indicador-sla #{i.estado}">
+                                <div class="nombre">#{i.nombre}</div>
+                                <div class="cifra">
+                                    <h:outputText value="#{reportesCtrl.valor(i.valor, i.unidadMedida)}" rendered="#{i.disponible}"/>
+                                    <h:outputText value="No disponible" rendered="#{not i.disponible}"/>
+                                </div>
+                                <div class="meta">
+                                    Meta: <h:outputText value="#{i.meta eq null ? 'sin meta registrada' : reportesCtrl.valor(i.meta, i.unidadMedida)}"/>
+                                    <span class="semaforo #{i.estado}">#{i.etiquetaEstado}</span>
+                                </div>
+                                <div class="detalle">#{i.detalle}</div>
+                            </div>
+                        </ui:repeat>
+                    </div>
+                    <h:panelGroup rendered="#{reportesCtrl.reporte.metasPorUnidad}">
+                        <p class="nota-metas">La meta de arriba es la general del alcance; en la tabla
+                            "Por unidad" cada unidad se compara con su propia meta.</p>
+                    </h:panelGroup>
+
+                    <p:tabView id="pestanas" styleClass="tarjeta">
+
+                        <!-- Por unidad -->
+                        <p:tab title="Por unidad (#{reportesCtrl.reporte.unidades.size()})">
+                            <div class="barra-exportar">
+                                <p:commandButton value="PDF" icon="pi pi-file-pdf" ajax="false" styleClass="btn btn-secundario">
+                                    <p:dataExporter type="pdf" target="tablaUnidades" fileName="#{reportesCtrl.nombreArchivo('unidades')}"
+                                                    options="#{reportesCtrl.opcionesPdf}" preProcessor="#{reportesCtrl.pdfUnidades}"/>
+                                </p:commandButton>
+                                <p:commandButton value="Excel" icon="pi pi-file-excel" ajax="false" styleClass="btn btn-secundario">
+                                    <p:dataExporter type="xlsx" target="tablaUnidades" fileName="#{reportesCtrl.nombreArchivo('unidades')}"
+                                                    options="#{reportesCtrl.opcionesExcel}" postProcessor="#{reportesCtrl.xlsxUnidades}"/>
+                                </p:commandButton>
+                            </div>
+
+                            <p:dataTable id="tablaUnidades" value="#{reportesCtrl.reporte.unidades}" var="u" styleClass="tabla-lista"
+                                         rows="25" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false">
+                                <f:facet name="emptyMessage">
+                                    <div class="sin-datos"><i class="pi pi-search"></i>No hay equipos ni incidencias en el periodo</div>
+                                </f:facet>
+                                <p:column headerText="Región" sortBy="#{u.region}">
+                                    <h:outputText value="#{u.region}"/>
+                                </p:column>
+                                <p:column headerText="Unidad" sortBy="#{u.unidad}">
+                                    <h:outputText value="#{u.unidad}"/>
+                                </p:column>
+                                <p:column headerText="Equipos" width="80" sortBy="#{u.equipos}">
+                                    <h:outputText value="#{u.equipos}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Disponibilidad" width="170" sortBy="#{u.disponibilidad}"
+                                          exportValue="#{reportesCtrl.porcentaje(u.disponibilidad)}">
+                                    <div class="barra-disponibilidad">
+                                        <span class="barra"><span class="relleno #{u.estadoDisponibilidad}" style="width: #{reportesCtrl.ancho(u.disponibilidad)}%"></span></span>
+                                        <h:outputText value="#{reportesCtrl.porcentaje(u.disponibilidad)}" styleClass="valor cifra-tabla"/>
+                                    </div>
+                                </p:column>
+                                <p:column headerText="Meta disp." width="90" exportValue="#{reportesCtrl.porcentaje(u.metaDisponibilidad)}">
+                                    <h:outputText value="#{reportesCtrl.porcentaje(u.metaDisponibilidad)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Disponibilidad vs meta" width="140" exportValue="#{u.etiquetaDisponibilidad}">
+                                    <span class="semaforo #{u.estadoDisponibilidad}">#{u.etiquetaDisponibilidad}</span>
+                                </p:column>
+                                <p:column headerText="Desc. abruptas" width="90" sortBy="#{u.desconexionesAbruptas}">
+                                    <h:outputText value="#{u.desconexionesAbruptas}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Incidencias" width="90" sortBy="#{u.incidencias}">
+                                    <h:outputText value="#{u.incidencias}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="En SLA / fuera" width="100" exportValue="#{u.dentroSla} / #{u.fueraSla}">
+                                    <h:outputText value="#{u.dentroSla} / #{u.fueraSla}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="% en SLA" width="90" sortBy="#{u.enTiempo}"
+                                          exportValue="#{reportesCtrl.porcentaje(u.enTiempo)}">
+                                    <h:outputText value="#{reportesCtrl.porcentaje(u.enTiempo)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Meta % SLA" width="90" exportValue="#{reportesCtrl.porcentaje(u.metaEnTiempo)}">
+                                    <h:outputText value="#{reportesCtrl.porcentaje(u.metaEnTiempo)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="% SLA vs meta" width="130" exportValue="#{u.etiquetaEnTiempo}">
+                                    <span class="semaforo #{u.estadoEnTiempo}">#{u.etiquetaEnTiempo}</span>
+                                </p:column>
+                                <p:column headerText="Resolución prom." width="110" sortBy="#{u.resolucionPromedio}"
+                                          exportValue="#{reportesCtrl.horas(u.resolucionPromedio)}">
+                                    <h:outputText value="#{reportesCtrl.horas(u.resolucionPromedio)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Meta resolución" width="110" exportValue="#{reportesCtrl.horas(u.metaResolucion)}">
+                                    <h:outputText value="#{reportesCtrl.horas(u.metaResolucion)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Resolución vs meta" width="130" exportValue="#{u.etiquetaResolucion}">
+                                    <span class="semaforo #{u.estadoResolucion}">#{u.etiquetaResolucion}</span>
+                                </p:column>
+                            </p:dataTable>
+                        </p:tab>
+
+                        <!-- Por equipo -->
+                        <p:tab title="Por equipo (#{reportesCtrl.reporte.equipos.size()})">
+                            <div class="barra-exportar">
+                                <p:commandButton value="PDF" icon="pi pi-file-pdf" ajax="false" styleClass="btn btn-secundario">
+                                    <p:dataExporter type="pdf" target="tablaEquipos" fileName="#{reportesCtrl.nombreArchivo('equipos')}"
+                                                    options="#{reportesCtrl.opcionesPdf}" preProcessor="#{reportesCtrl.pdfEquipos}"/>
+                                </p:commandButton>
+                                <p:commandButton value="Excel" icon="pi pi-file-excel" ajax="false" styleClass="btn btn-secundario">
+                                    <p:dataExporter type="xlsx" target="tablaEquipos" fileName="#{reportesCtrl.nombreArchivo('equipos')}"
+                                                    options="#{reportesCtrl.opcionesExcel}" postProcessor="#{reportesCtrl.xlsxEquipos}"/>
+                                </p:commandButton>
+                            </div>
+
+                            <p:dataTable id="tablaEquipos" value="#{reportesCtrl.reporte.equipos}" var="e" styleClass="tabla-lista"
+                                         rows="25" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                                         currentPageReportTemplate="Mostrando {startRecord} a {endRecord} de {totalRecords} equipos"
+                                         paginatorTemplate="{FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {CurrentPageReport}">
+                                <f:facet name="emptyMessage">
+                                    <div class="sin-datos"><i class="pi pi-search"></i>No hay equipos monitoreados en el periodo</div>
+                                </f:facet>
+                                <p:column headerText="Equipo" sortBy="#{e.hostname}" exportValue="#{e.hostname}">
+                                    <h:link outcome="/vista/monitoreo/equipo" value="#{e.hostname}" styleClass="enlace-equipo"
+                                            rendered="#{authCtrl.tienePermiso('VER_MONITOREO')}">
+                                        <f:param name="id" value="#{e.idEquipo}"/>
+                                    </h:link>
+                                    <h:outputText value="#{e.hostname}" rendered="#{not authCtrl.tienePermiso('VER_MONITOREO')}"/>
+                                </p:column>
+                                <p:column headerText="Unidad" sortBy="#{e.unidad}">
+                                    <h:outputText value="#{e.unidad}"/>
+                                </p:column>
+                                <p:column headerText="Región" sortBy="#{e.region}">
+                                    <h:outputText value="#{e.region}"/>
+                                </p:column>
+                                <p:column headerText="Disponibilidad" width="170" sortBy="#{e.disponibilidad}"
+                                          exportValue="#{reportesCtrl.porcentaje(e.disponibilidad)}">
+                                    <div class="barra-disponibilidad">
+                                        <span class="barra"><span class="relleno #{e.estado}" style="width: #{reportesCtrl.ancho(e.disponibilidad)}%"></span></span>
+                                        <h:outputText value="#{reportesCtrl.porcentaje(e.disponibilidad)}" styleClass="valor cifra-tabla"/>
+                                    </div>
+                                </p:column>
+                                <p:column headerText="Meta" width="80" exportValue="#{reportesCtrl.porcentaje(e.meta)}">
+                                    <h:outputText value="#{reportesCtrl.porcentaje(e.meta)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="vs meta" width="130" exportValue="#{e.etiquetaEstado}">
+                                    <span class="semaforo #{e.estado}">#{e.etiquetaEstado}</span>
+                                </p:column>
+                                <p:column headerText="Horas monitoreadas" width="110" sortBy="#{e.horasMonitoreadas}"
+                                          exportValue="#{reportesCtrl.horas(e.horasMonitoreadas)}">
+                                    <h:outputText value="#{reportesCtrl.horas(e.horasMonitoreadas)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Horas sin reportar" width="110" sortBy="#{e.horasFuera}"
+                                          exportValue="#{reportesCtrl.horas(e.horasFuera)}">
+                                    <h:outputText value="#{reportesCtrl.horas(e.horasFuera)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Desc. abruptas" width="90" sortBy="#{e.desconexionesAbruptas}">
+                                    <h:outputText value="#{e.desconexionesAbruptas}" styleClass="cifra-tabla"/>
+                                </p:column>
+                            </p:dataTable>
+                        </p:tab>
+
+                        <!-- Incidencias -->
+                        <p:tab title="Incidencias (#{reportesCtrl.reporte.totalIncidencias})">
+                            <div class="conteos">
+                                <ui:repeat value="#{reportesCtrl.reporte.porPrioridad}" var="c">
+                                    <span class="conteo">Prioridad #{c.key}<b>#{c.value}</b></span>
+                                </ui:repeat>
+                                <ui:repeat value="#{reportesCtrl.reporte.porEstado}" var="c">
+                                    <span class="conteo">#{c.key}<b>#{c.value}</b></span>
+                                </ui:repeat>
+                            </div>
+
+                            <div class="barra-exportar">
+                                <p:commandButton value="PDF" icon="pi pi-file-pdf" ajax="false" styleClass="btn btn-secundario">
+                                    <p:dataExporter type="pdf" target="tablaIncidencias" fileName="#{reportesCtrl.nombreArchivo('incidencias')}"
+                                                    options="#{reportesCtrl.opcionesPdf}" preProcessor="#{reportesCtrl.pdfIncidencias}"/>
+                                </p:commandButton>
+                                <p:commandButton value="Excel" icon="pi pi-file-excel" ajax="false" styleClass="btn btn-secundario">
+                                    <p:dataExporter type="xlsx" target="tablaIncidencias" fileName="#{reportesCtrl.nombreArchivo('incidencias')}"
+                                                    options="#{reportesCtrl.opcionesExcel}" postProcessor="#{reportesCtrl.xlsxIncidencias}"/>
+                                </p:commandButton>
+                            </div>
+
+                            <p:dataTable id="tablaIncidencias" value="#{reportesCtrl.reporte.incidencias}" var="i" styleClass="tabla-lista"
+                                         rows="25" paginator="true" paginatorPosition="bottom" paginatorAlwaysVisible="false"
+                                         currentPageReportTemplate="Mostrando {startRecord} a {endRecord} de {totalRecords} incidencias"
+                                         paginatorTemplate="{FirstPageLink} {PreviousPageLink} {PageLinks} {NextPageLink} {LastPageLink} {CurrentPageReport}">
+                                <f:facet name="emptyMessage">
+                                    <div class="sin-datos"><i class="pi pi-search"></i>No se registraron incidencias en el periodo</div>
+                                </f:facet>
+                                <p:column headerText="Folio" width="90" sortBy="#{i.folio}">
+                                    <h:outputText value="#{i.folio}" styleClass="mono"/>
+                                </p:column>
+                                <p:column headerText="Equipo" sortBy="#{i.hostname}">
+                                    <h:outputText value="#{i.hostname}"/>
+                                </p:column>
+                                <p:column headerText="Unidad" sortBy="#{i.unidad}">
+                                    <h:outputText value="#{i.unidad}"/>
+                                </p:column>
+                                <p:column headerText="Prioridad" width="80" sortBy="#{i.prioridad}">
+                                    <h:outputText value="#{i.prioridad}"/>
+                                </p:column>
+                                <p:column headerText="Estado" width="95" sortBy="#{i.estado}">
+                                    <h:outputText value="#{i.estado}"/>
+                                </p:column>
+                                <p:column headerText="Origen" width="80" sortBy="#{i.origen}">
+                                    <h:outputText value="#{i.origen}"/>
+                                </p:column>
+                                <p:column headerText="Registro" width="120" sortBy="#{i.fechaRegistro}">
+                                    <h:outputText value="#{i.fechaRegistro}" styleClass="cifra-tabla">
+                                        <f:convertDateTime pattern="dd/MM/yyyy HH:mm" timeZone="America/Mexico_City"/>
+                                    </h:outputText>
+                                </p:column>
+                                <p:column headerText="Resolución" width="120" sortBy="#{i.fechaResolucion}">
+                                    <h:outputText value="#{i.fechaResolucion}" styleClass="cifra-tabla" rendered="#{i.fechaResolucion ne null}">
+                                        <f:convertDateTime pattern="dd/MM/yyyy HH:mm" timeZone="America/Mexico_City"/>
+                                    </h:outputText>
+                                    <h:outputText value="—" rendered="#{i.fechaResolucion eq null}"/>
+                                </p:column>
+                                <p:column headerText="Tiempo de resolución" width="110" sortBy="#{i.horasResolucion}"
+                                          exportValue="#{reportesCtrl.horas(i.horasResolucion)}">
+                                    <h:outputText value="#{reportesCtrl.horas(i.horasResolucion)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="Límite SLA" width="90" exportValue="#{reportesCtrl.horas(i.limiteHoras)}">
+                                    <h:outputText value="#{reportesCtrl.horas(i.limiteHoras)}" styleClass="cifra-tabla"/>
+                                </p:column>
+                                <p:column headerText="SLA" width="90" sortBy="#{i.sla}" exportValue="#{i.sla}">
+                                    <span class="semaforo #{i.claseSla}">#{i.sla}</span>
+                                </p:column>
+                            </p:dataTable>
+                        </p:tab>
+                    </p:tabView>
+                </h:panelGroup>
+            </p:outputPanel>
+
+        </h:form>
     </ui:define>
 </ui:composition>

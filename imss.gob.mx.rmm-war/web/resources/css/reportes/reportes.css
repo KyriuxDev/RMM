@@ -1,0 +1,87 @@
+/* Reportes → Disponibilidad, SLA e incidencias (HU-13) */
+
+.reporte .filtros-reporte {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.6fr);
+    align-items: end;
+}
+
+.reporte .contexto-reporte {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 12px;
+    color: var(--texto-sec);
+}
+
+.reporte .contexto-reporte strong { color: inherit; font-weight: 700; }
+
+/* Tarjetas de indicadores SLA */
+.reporte .indicadores-sla {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.reporte .indicador-sla {
+    gap: 6px;
+    padding: 14px 16px;
+    border-left-width: 4px;
+}
+
+.reporte .indicador-sla .nombre { font-size: 13px; color: var(--texto-sec); }
+.reporte .indicador-sla .cifra { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.reporte .indicador-sla .meta { font-size: 12px; }
+.reporte .indicador-sla .detalle { font-size: 11px; color: #8C99A6; }
+
+.reporte .indicador-sla.cumple { border-left-color: #1F6B40; }
+.reporte .indicador-sla.cerca { border-left-color: #9A5B00; }
+.reporte .indicador-sla.no-cumple { border-left-color: #9E1B1B; }
+.reporte .indicador-sla.sin-meta,
+.reporte .indicador-sla.sin-datos,
+.reporte .indicador-sla.no-disponible { border-left-color: #ACBBC2; }
+.reporte .indicador-sla.no-disponible .cifra { color: #8C99A6; font-size: 18px; }
+
+/* Pastilla del semáforo (texto + color, no sólo color) */
+.reporte .semaforo {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.reporte .semaforo.cumple { background-color: #E6F6EC; border-color: #A8DDBC; color: #1F6B40; }
+.reporte .semaforo.cerca { background-color: #FFF4DE; border-color: #F0CF8A; color: #7A4800; }
+.reporte .semaforo.no-cumple { background-color: #FCE8E8; border-color: #F0B4B4; color: #9E1B1B; }
+.reporte .semaforo.sin-meta,
+.reporte .semaforo.sin-datos,
+.reporte .semaforo.no-disponible { background-color: #F1F3F5; border-color: #D6DCE2; color: #4A5A68; }
+
+.reporte .nota-metas { margin: 0; font-size: 12px; color: #8C99A6; }
+
+/* Resumen de incidencias (por prioridad / estado) */
+.reporte .conteos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+.reporte .conteos .conteo { padding: 3px 10px; border: 1px solid #D6DCE2; border-radius: 10px; }
+.reporte .conteos .conteo b { margin-left: 4px; }
+
+.reporte .barra-exportar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-bottom: 10px; }
+
+.reporte .barra-disponibilidad { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+.reporte .barra-disponibilidad .barra { flex: 1; height: 8px; background-color: #EBEEF0; }
+.reporte .barra-disponibilidad .relleno { display: block; height: 100%; background-color: #4A5A68; }
+.reporte .barra-disponibilidad .relleno.cumple { background-color: var(--verde); }
+.reporte .barra-disponibilidad .relleno.cerca { background-color: #B87700; }
+.reporte .barra-disponibilidad .relleno.no-cumple { background-color: var(--rojo); }
+.reporte .barra-disponibilidad .valor { width: 58px; text-align: right; font-size: 12px; }
+
+.reporte .cifra-tabla { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 1100px) {
+    .reporte .filtros-reporte { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+    .reporte .filtros-reporte { grid-template-columns: minmax(0, 1fr); }
+}
