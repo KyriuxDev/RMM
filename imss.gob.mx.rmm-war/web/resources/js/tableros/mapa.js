@@ -139,10 +139,9 @@ window.RMM = window.RMM || {};
             return;
         }
         window.mapa = L.map(idDiv).setView([17.06, -96.72], 8);
-        // Mosaicos de OpenStreetMap (sin llave); el tono claro se da con CSS (.mapa-contenedor .leaflet-tile-pane)
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 18, attribution: '© OpenStreetMap'
-        }).addTo(window.mapa);
+        // Límites de Oaxaca locales + mosaicos de OpenStreetMap si hay internet (comun/mapa-base.js);
+        // el tono claro de los mosaicos se da con CSS (.mapa-contenedor .leaflet-tile-pane)
+        RMM.mapaBase(window.mapa, 18);
 
         var leyenda = L.control({position: 'bottomright'});
         leyenda.onAdd = function () {

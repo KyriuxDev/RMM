@@ -23,8 +23,8 @@
         <h:outputStylesheet library="css" name="comun/formularios.css"/>
         <h:outputStylesheet library="css" name="comun/listados.css"/>
         <h:outputStylesheet library="css" name="reportes/reportes.css"/>
-        <!-- Gráficas: Chart.js desde CDN (igual que Tableros) -->
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+        <!-- Gráficas: Chart.js local (resources/vendor) (igual que Tableros) -->
+        <script src="#{request.contextPath}/resources/vendor/chartjs/chart.umd.min.js"></script>
         <h:outputScript library="js" name="reportes/graficas-reporte.js"/>
     </ui:define>
 

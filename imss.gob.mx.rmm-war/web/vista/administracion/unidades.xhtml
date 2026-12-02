@@ -23,8 +23,9 @@
     <ui:define name="estilos">
         <h:outputStylesheet library="css" name="comun/formularios.css"/>
         <h:outputStylesheet library="css" name="administracion/ubicacion-unidades.css"/>
-        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <link rel="stylesheet" href="#{request.contextPath}/resources/vendor/leaflet/leaflet.css"/>
+        <script src="#{request.contextPath}/resources/vendor/leaflet/leaflet.js"></script>
+        <h:outputScript library="js" name="comun/mapa-base.js"/>
         <h:outputScript library="js" name="administracion/ubicacion-unidades.js"/>
     </ui:define>
 

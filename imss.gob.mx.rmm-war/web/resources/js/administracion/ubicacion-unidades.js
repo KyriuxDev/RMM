@@ -55,9 +55,8 @@ window.RMM = window.RMM || {};
             return;
         }
         mapa = L.map(idDiv).setView([17.06, -96.72], 8);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19, attribution: '© OpenStreetMap'
-        }).addTo(mapa);
+        // Límites de Oaxaca locales + mosaicos de OpenStreetMap si hay internet (comun/mapa-base.js)
+        RMM.mapaBase(mapa, 19);
         referencias = L.layerGroup().addTo(mapa);
         mapa.on('click', function (e) {
             if (!document.getElementById('datosUbicacion').getAttribute('data-seleccionada')) {
