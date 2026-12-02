@@ -2,8 +2,18 @@
 
 .reporte .filtros-reporte {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.6fr);
-    align-items: end;
+    align-items: start;   /* etiquetas y campos en la misma línea aunque una columna traiga mensaje */
 }
+
+/* El <p:message> vacío ocupaba espacio y desalineaba Desde, Hasta y Hospital */
+.reporte .filtros-reporte .ui-message:empty { display: none; }
+.reporte .filtros-reporte .ui-message { font-size: 12px; margin: 0; }
+
+/* Mismo alto para listas y calendarios */
+.reporte .filtros-reporte .ui-selectonemenu,
+.reporte .filtros-reporte .ui-calendar { height: 36px; box-sizing: border-box; }
+.reporte .filtros-reporte .ui-selectonemenu .ui-selectonemenu-label { line-height: 22px; }
+.reporte .filtros-reporte .ui-calendar > .ui-inputfield { height: 36px; box-sizing: border-box; }
 
 /* Cabecera del resultado: periodo, alcance y totales | descarga del reporte completo */
 .reporte .cabecera-reporte {

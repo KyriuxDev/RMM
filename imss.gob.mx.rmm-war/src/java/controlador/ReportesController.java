@@ -186,7 +186,9 @@ public class ReportesController implements Serializable {
         }
         Calendar c = inicioDelDia(fechaInicio);
         c.add(Calendar.DAY_OF_MONTH, 1);
-        return c.getTime();
+        // "Mes actual" el día 1: Desde = hoy y el mínimo (mañana) quedaría después del máximo (hoy);
+        // PrimeFaces lanza "minimum date must be less than maximum date". En ese caso no se pone mínimo.
+        return c.getTime().after(getHoy()) ? null : c.getTime();
     }
 
     /** Último día que se puede elegir en "Desde": ayer (el fin tiene que ser posterior y no futuro). */
