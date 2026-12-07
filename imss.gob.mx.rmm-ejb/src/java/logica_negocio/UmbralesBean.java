@@ -77,8 +77,8 @@ public class UmbralesBean {
         if (!RECURSOS.contains(r)) {
             throw new Excepciones("umbral.recurso", "Elija el recurso: CPU, RAM o Disco.");
         }
-        if (valor == null || valor.isNaN() || valor < 1 || valor > 100) {
-            throw new Excepciones("umbral.valor", "El valor debe ser un porcentaje entre 1 y 100.");
+        if (valor == null || valor.isNaN() || valor < 30 || valor > 100) {
+            throw new Excepciones("umbral.valor", "El valor debe ser un porcentaje entre 30 y 100.");
         }
         String a = ambito == null ? "" : ambito.trim().toUpperCase(Locale.ROOT);
         String va;

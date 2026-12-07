@@ -78,9 +78,13 @@
 
                         <div class="campo">
                             <p:outputLabel for="valor" value="Valor (%)"/>
-                            <p:inputNumber id="valor" value="#{umbralesCtrl.valor}" minValue="1" maxValue="100"
+                            <p:inputNumber id="valor" value="#{umbralesCtrl.valor}" minValue="0" maxValue="100"
                                            decimalPlaces="0" required="true"
-                                           requiredMessage="Escriba un porcentaje entre 1 y 100."/>
+                                           requiredMessage="Escriba un porcentaje entre 30 y 100."
+                                           validatorMessage="El valor debe estar entre 30 y 100 %.">
+                                <f:validateDoubleRange minimum="30" maximum="100"/>
+                            </p:inputNumber>
+                            <p:message for="valor" display="text"/>
                         </div>
 
                         <div class="campo">
