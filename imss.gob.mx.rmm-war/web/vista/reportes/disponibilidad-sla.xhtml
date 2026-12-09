@@ -56,7 +56,7 @@
                                       locale="es" showIcon="true" placeholder="dd/mm/aaaa"
                                       timeZone="America/Mexico_City" maxdate="#{reportesCtrl.maxFechaInicio}"
                                       disabled="#{not reportesCtrl.personalizado}">
-                            <!-- "Hasta" sólo deja elegir días posteriores a "Desde" -->
+                            <!-- "Hasta" deja elegir desde el mismo día de "Desde" hasta hoy -->
                             <p:ajax event="dateSelect" listener="#{reportesCtrl.cambiarFechaInicio}"
                                     process="@this" update="fechaFin msgFechaFin"/>
                             <p:ajax event="change" listener="#{reportesCtrl.cambiarFechaInicio}"

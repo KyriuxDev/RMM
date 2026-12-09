@@ -131,10 +131,9 @@ public class ReportesController implements Serializable {
             Date[] r = rangoPreestablecido(periodo);
             fechaInicio = r[0];
             fechaFin = new Date(r[1].getTime() - 1);
-        } else if (fechaInicio == null || fechaInicio.after(getMaxFechaInicio())) {
-            // Ej. "Mes actual" el día 1: inicio y fin serían el mismo día
-            fechaInicio = getMaxFechaInicio();
-            fechaFin = inicioDelDia(new Date()).getTime();
+        } else if (fechaInicio == null || fechaFin == null) {
+            fechaInicio = inicioDelDia(new Date()).getTime();
+            fechaFin = fechaInicio;
         }
     }
 
@@ -165,37 +164,28 @@ public class ReportesController implements Serializable {
         }
         Calendar ini = inicioDelDia(fechaInicio);
         Calendar fin = inicioDelDia(fechaFin);
-        if (!fin.after(ini)) {
-            throw new Excepciones("fechaFin", "La fecha final debe ser posterior a la fecha inicial");
+        if (fin.before(ini)) {
+            throw new Excepciones("fechaFin", "La fecha final no puede ser anterior a la fecha inicial");
         }
         fin.add(Calendar.DAY_OF_MONTH, 1);   // el día final completo
         return new Date[]{ini.getTime(), fin.getTime()};
     }
 
-    /** Al elegir "Desde": si "Hasta" ya no es posterior, se limpia para que la elija de nuevo. */
+    /** Al elegir "Desde": si "Hasta" quedó antes, se limpia para que la elija de nuevo. */
     public void cambiarFechaInicio() {
-        if (fechaInicio != null && fechaFin != null && !inicioDelDia(fechaFin).after(inicioDelDia(fechaInicio))) {
+        if (fechaInicio != null && fechaFin != null && inicioDelDia(fechaFin).before(inicioDelDia(fechaInicio))) {
             fechaFin = null;
         }
     }
 
-    /** Primer día que se puede elegir en "Hasta": el día siguiente a "Desde". */
+    /** Primer día que se puede elegir en "Hasta": el mismo día de "Desde" (reporte de un solo día). */
     public Date getMinFechaFin() {
-        if (fechaInicio == null) {
-            return null;
-        }
-        Calendar c = inicioDelDia(fechaInicio);
-        c.add(Calendar.DAY_OF_MONTH, 1);
-        // "Mes actual" el día 1: Desde = hoy y el mínimo (mañana) quedaría después del máximo (hoy);
-        // PrimeFaces lanza "minimum date must be less than maximum date". En ese caso no se pone mínimo.
-        return c.getTime().after(getHoy()) ? null : c.getTime();
+        return fechaInicio == null ? null : inicioDelDia(fechaInicio).getTime();
     }
 
-    /** Último día que se puede elegir en "Desde": ayer (el fin tiene que ser posterior y no futuro). */
+    /** Último día que se puede elegir en "Desde": hoy (el día de hoy se reporta hasta la hora actual). */
     public Date getMaxFechaInicio() {
-        Calendar c = inicioDelDia(new Date());
-        c.add(Calendar.DAY_OF_MONTH, -1);
-        return c.getTime();
+        return getHoy();
     }
 
     static Date[] rangoPreestablecido(String codigo) {
